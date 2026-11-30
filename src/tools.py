@@ -1,0 +1,74 @@
+import re
+from typing import Annotated
+
+from langchain_core.tools import tool
+from pydantic import Field
+
+K = Annotated[int, Field(ge=1, le=5)]
+QUERY = Annotated[str, Field(min_length=1, max_length=300)]
+LINE = Annotated[int, Field(ge=1)]
+
+
+def make_tools(retrieval):
+    corpus = retrieval.corpus
+
+    def hits_payload(hits):
+        return {
+            "ids": [chunk.id for chunk, _ in hits],
+            "hits": [{**chunk.source(), "score": round(score, 4), "text": chunk.text} for chunk, score in hits],
+        }
+
+    @tool
+    def search_docs(query: QUERY, k: K = 3) -> dict:
+        """Ранжирует фрагменты по векторному сходству. Используй английские термины PostgreSQL."""
+        return hits_payload(retrieval.search_docs(query, k))
+
+    @tool
+    def search_fulltext(query: QUERY, k: K = 3) -> dict:
+        """Ранжирует фрагменты с помощью BM25. Ищи по английским терминам, фрагментам SQL или именам узлов плана."""
+        return hits_payload(retrieval.search_fulltext(query, k))
+
+    @tool
+    def grep_corpus(needle: QUERY, path: str = "", limit: K = 5) -> dict:
+        """Ищет буквальное совпадение без учета регистра и возвращает строки и ID фрагментов. Пустой path означает весь корпус."""
+        if path and path not in corpus.lines:
+            return {"error": "unknown_path"}
+        matches = []
+        ids = {}
+        pattern = re.compile(re.escape(needle), re.IGNORECASE)
+        paths = [path] if path else corpus.lines
+        for name in paths:
+            for number, line in enumerate(corpus.lines[name], 1):
+                if pattern.search(line) and (chunks := retrieval.at_lines(name, number, number)):
+                    found = [chunk.id for chunk in chunks]
+                    ids.update(dict.fromkeys(found))
+                    matches.append({"path": name, "line": number, "text": line, "ids": found})
+                    if len(matches) == limit:
+                        return {"ids": list(ids), "matches": matches}
+        return {"ids": list(ids), "matches": matches}
+
+    @tool
+    def list_dir(path: str = "") -> dict:
+        """Показывает файлы и их URL в каталоге относительно корня корпуса. Пустой path показывает весь корпус."""
+        prefix = f"{path.rstrip('/')}/" if path else ""
+        files = [{"path": name, "url": url} for name, url in corpus.urls.items() if name.startswith(prefix)]
+        return {"files": files}
+
+    @tool
+    def read_file(path: str, start: LINE = 1, end: LINE | None = None) -> dict:
+        """Читает до 40 строк Markdown-файла по пути относительно корпуса и возвращает ID фрагментов. Границы включены."""
+        if path not in corpus.lines:
+            return {"error": "unknown_path"}
+        lines = corpus.lines[path]
+        if end is None:
+            end = start + 39
+        if end < start or start > len(lines) or end - start >= 40:
+            return {"error": "invalid_range"}
+        end = min(end, len(lines))
+        chunks = retrieval.at_lines(path, start, end)
+        return {
+            "ids": [chunk.id for chunk in chunks], "path": path, "start": start, "end": end,
+            "url": corpus.urls[path], "text": "\n".join(lines[start - 1:end]),
+        }
+
+    return {entry.name: entry for entry in (search_docs, search_fulltext, grep_corpus, list_dir, read_file)}
