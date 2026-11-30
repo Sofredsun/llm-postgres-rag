@@ -1,0 +1,54 @@
+{
+  "indexes/indexes-bitmap-scans.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html"
+  },
+  "indexes/indexes-collations.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-collations.html"
+  },
+  "indexes/indexes-examine.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-examine.html"
+  },
+  "indexes/indexes-expressional.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-expressional.html"
+  },
+  "indexes/indexes-index-only-scans.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html"
+  },
+  "indexes/indexes-intro.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-intro.html"
+  },
+  "indexes/indexes-multicolumn.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html"
+  },
+  "indexes/indexes-opclass.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-opclass.html"
+  },
+  "indexes/indexes-ordering.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-ordering.html"
+  },
+  "indexes/indexes-partial.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-partial.html"
+  },
+  "indexes/indexes-types.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-types.html"
+  },
+  "indexes/indexes-unique.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/indexes-unique.html"
+  },
+  "query-plans/using-explain.md": {
+    "downloaded": "2026-11-30",
+    "url": "https://www.postgresql.org/docs/17/using-explain.html"
+  }
+}

@@ -1,0 +1,343 @@
+{
+  "encoder": "word TF-IDF + 96-dimensional truncated SVD",
+  "k": 5,
+  "selected": "sections",
+  "strategies": {
+    "fixed": {
+      "chunks": 62,
+      "probes": {
+        "q01": {
+          "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+          "locations": [
+            [
+              "indexes/indexes-multicolumn.md",
+              34
+            ]
+          ],
+          "hits": [
+            {
+              "id": "indexes/indexes-multicolumn.md:L26-L44",
+              "path": "indexes/indexes-multicolumn.md",
+              "start": 26,
+              "end": 44,
+              "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+              "score": 0.60057
+            },
+            {
+              "id": "indexes/indexes-types.md:L6-L31",
+              "path": "indexes/indexes-types.md",
+              "start": 6,
+              "end": 31,
+              "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES",
+              "score": 0.3182
+            },
+            {
+              "id": "indexes/indexes-types.md:L26-L51",
+              "path": "indexes/indexes-types.md",
+              "start": 26,
+              "end": 51,
+              "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+              "score": 0.25543
+            },
+            {
+              "id": "indexes/indexes-bitmap-scans.md:L6-L16",
+              "path": "indexes/indexes-bitmap-scans.md",
+              "start": 6,
+              "end": 16,
+              "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+              "score": 0.21043
+            },
+            {
+              "id": "indexes/indexes-opclass.md:L6-L31",
+              "path": "indexes/indexes-opclass.md",
+              "start": 6,
+              "end": 31,
+              "url": "https://www.postgresql.org/docs/17/indexes-opclass.html#INDEXES-OPCLASS",
+              "score": 0.17862
+            }
+          ],
+          "evidence_hits": 1,
+          "evidence_total": 1
+        },
+        "q06": {
+          "question": "Почему PostgreSQL может не использовать частичный индекс с предикатом x < 2 для запроса WHERE x < $1, если значение параметра при планировании неизвестно?",
+          "locations": [
+            [
+              "indexes/indexes-partial.md",
+              87
+            ]
+          ],
+          "hits": [
+            {
+              "id": "indexes/indexes-partial.md:L66-L91",
+              "path": "indexes/indexes-partial.md",
+              "start": 66,
+              "end": 91,
+              "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+              "score": 0.48622
+            },
+            {
+              "id": "indexes/indexes-index-only-scans.md:L66-L91",
+              "path": "indexes/indexes-index-only-scans.md",
+              "start": 66,
+              "end": 91,
+              "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+              "score": 0.40232
+            },
+            {
+              "id": "indexes/indexes-partial.md:L86-L111",
+              "path": "indexes/indexes-partial.md",
+              "start": 86,
+              "end": 111,
+              "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+              "score": 0.39951
+            },
+            {
+              "id": "indexes/indexes-index-only-scans.md:L6-L31",
+              "path": "indexes/indexes-index-only-scans.md",
+              "start": 6,
+              "end": 31,
+              "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+              "score": 0.39511
+            },
+            {
+              "id": "indexes/indexes-index-only-scans.md:L46-L71",
+              "path": "indexes/indexes-index-only-scans.md",
+              "start": 46,
+              "end": 71,
+              "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+              "score": 0.31625
+            }
+          ],
+          "evidence_hits": 1,
+          "evidence_total": 1
+        },
+        "q10": {
+          "question": "Как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+          "locations": [
+            [
+              "query-plans/using-explain.md",
+              482
+            ],
+            [
+              "query-plans/using-explain.md",
+              500
+            ]
+          ],
+          "hits": [
+            {
+              "id": "query-plans/using-explain.md:L506-L531",
+              "path": "query-plans/using-explain.md",
+              "start": 506,
+              "end": 531,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.4978
+            },
+            {
+              "id": "query-plans/using-explain.md:L466-L491",
+              "path": "query-plans/using-explain.md",
+              "start": 466,
+              "end": 491,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.47392
+            },
+            {
+              "id": "query-plans/using-explain.md:L486-L511",
+              "path": "query-plans/using-explain.md",
+              "start": 486,
+              "end": 511,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.44504
+            },
+            {
+              "id": "query-plans/using-explain.md:L526-L551",
+              "path": "query-plans/using-explain.md",
+              "start": 526,
+              "end": 551,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.36573
+            },
+            {
+              "id": "query-plans/using-explain.md:L406-L431",
+              "path": "query-plans/using-explain.md",
+              "start": 406,
+              "end": 431,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.31507
+            }
+          ],
+          "evidence_hits": 2,
+          "evidence_total": 2
+        }
+      }
+    },
+    "sections": {
+      "chunks": 82,
+      "probes": {
+        "q01": {
+          "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+          "locations": [
+            [
+              "indexes/indexes-multicolumn.md",
+              34
+            ]
+          ],
+          "hits": [
+            {
+              "id": "indexes/indexes-multicolumn.md:L34-L35",
+              "path": "indexes/indexes-multicolumn.md",
+              "start": 34,
+              "end": 35,
+              "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+              "score": 0.89373
+            },
+            {
+              "id": "indexes/indexes-bitmap-scans.md:L6-L13",
+              "path": "indexes/indexes-bitmap-scans.md",
+              "start": 6,
+              "end": 13,
+              "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+              "score": 0.34128
+            },
+            {
+              "id": "indexes/indexes-types.md:L16-L31",
+              "path": "indexes/indexes-types.md",
+              "start": 16,
+              "end": 31,
+              "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+              "score": 0.29451
+            },
+            {
+              "id": "indexes/indexes-opclass.md:L20-L29",
+              "path": "indexes/indexes-opclass.md",
+              "start": 20,
+              "end": 29,
+              "url": "https://www.postgresql.org/docs/17/indexes-opclass.html#INDEXES-OPCLASS",
+              "score": 0.17667
+            },
+            {
+              "id": "indexes/indexes-types.md:L6-L15",
+              "path": "indexes/indexes-types.md",
+              "start": 6,
+              "end": 15,
+              "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES",
+              "score": 0.17402
+            }
+          ],
+          "evidence_hits": 1,
+          "evidence_total": 1
+        },
+        "q06": {
+          "question": "Почему PostgreSQL может не использовать частичный индекс с предикатом x < 2 для запроса WHERE x < $1, если значение параметра при планировании неизвестно?",
+          "locations": [
+            [
+              "indexes/indexes-partial.md",
+              87
+            ]
+          ],
+          "hits": [
+            {
+              "id": "indexes/indexes-partial.md:L87-L88",
+              "path": "indexes/indexes-partial.md",
+              "start": 87,
+              "end": 88,
+              "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+              "score": 0.60434
+            },
+            {
+              "id": "indexes/indexes-index-only-scans.md:L14-L31",
+              "path": "indexes/indexes-index-only-scans.md",
+              "start": 14,
+              "end": 31,
+              "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+              "score": 0.56039
+            },
+            {
+              "id": "indexes/indexes-bitmap-scans.md:L6-L13",
+              "path": "indexes/indexes-bitmap-scans.md",
+              "start": 6,
+              "end": 13,
+              "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+              "score": 0.40675
+            },
+            {
+              "id": "indexes/indexes-index-only-scans.md:L66-L75",
+              "path": "indexes/indexes-index-only-scans.md",
+              "start": 66,
+              "end": 75,
+              "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+              "score": 0.36993
+            },
+            {
+              "id": "indexes/indexes-index-only-scans.md:L34-L55",
+              "path": "indexes/indexes-index-only-scans.md",
+              "start": 34,
+              "end": 55,
+              "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+              "score": 0.28025
+            }
+          ],
+          "evidence_hits": 1,
+          "evidence_total": 1
+        },
+        "q10": {
+          "question": "Как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+          "locations": [
+            [
+              "query-plans/using-explain.md",
+              482
+            ],
+            [
+              "query-plans/using-explain.md",
+              500
+            ]
+          ],
+          "hits": [
+            {
+              "id": "query-plans/using-explain.md:L482-L502",
+              "path": "query-plans/using-explain.md",
+              "start": 482,
+              "end": 502,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.48205
+            },
+            {
+              "id": "query-plans/using-explain.md:L507-L528",
+              "path": "query-plans/using-explain.md",
+              "start": 507,
+              "end": 528,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.43707
+            },
+            {
+              "id": "query-plans/using-explain.md:L350-L374",
+              "path": "query-plans/using-explain.md",
+              "start": 350,
+              "end": 374,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.34976
+            },
+            {
+              "id": "query-plans/using-explain.md:L503-L506",
+              "path": "query-plans/using-explain.md",
+              "start": 503,
+              "end": 506,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.34769
+            },
+            {
+              "id": "query-plans/using-explain.md:L529-L532",
+              "path": "query-plans/using-explain.md",
+              "start": 529,
+              "end": 532,
+              "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+              "score": 0.33754
+            }
+          ],
+          "evidence_hits": 2,
+          "evidence_total": 2
+        }
+      }
+    }
+  }
+}

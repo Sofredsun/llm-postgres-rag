@@ -1,0 +1,74 @@
+[
+  {
+    "id": "q01",
+    "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+    "facts": ["Диапазон задают равенство по первому столбцу a и неравенство по b, первому столбцу без условия равенства.", "Условие по c можно проверить по индексу, но оно не сужает диапазон сканирования."],
+    "evidence": [["indexes/indexes-multicolumn.md", "the exact rule is that equality constraints"]]
+  },
+  {
+    "id": "q02",
+    "question": "Какой тип индекса PostgreSQL может возвращать строки в порядке ORDER BY и почему такой индекс особенно полезен при LIMIT?",
+    "facts": ["B-tree — единственный тип индекса PostgreSQL, который может выдавать строки в отсортированном порядке.", "Индекс с подходящим порядком позволяет сразу получить первые n строк. Отдельная сортировка должна обработать весь входной набор, чтобы их определить."],
+    "evidence": [["indexes/indexes-ordering.md", "only b-tree can produce sorted output"], ["indexes/indexes-ordering.md", "an explicit sort will have to process all the data"]]
+  },
+  {
+    "id": "q03",
+    "question": "Может ли PostgreSQL объединить отдельные индексы для условий с OR? Сохраняется ли порядок индекса после объединения битовых карт?",
+    "facts": ["При сканировании каждого индекса строится битовая карта адресов строк. Карты объединяются операцией OR или AND в зависимости от условий.", "Строки таблицы читаются в физическом порядке. Порядок индекса теряется, поэтому для ORDER BY нужна отдельная сортировка."],
+    "evidence": [["indexes/indexes-bitmap-scans.md", "the bitmaps are then anded and ored together"]]
+  },
+  {
+    "id": "q04",
+    "question": "Допускает ли уникальный индекс PostgreSQL несколько значений NULL по умолчанию и что меняет NULLS NOT DISTINCT?",
+    "facts": ["По умолчанию значения NULL не считаются равными, поэтому уникальный индекс допускает несколько NULL.", "При NULLS NOT DISTINCT значения NULL считаются равными при проверке уникальности."],
+    "evidence": [["indexes/indexes-unique.md", "null values in a unique column are not considered equal"]]
+  },
+  {
+    "id": "q05",
+    "question": "Какой индекс по выражению подходит для условия WHERE lower(col1) = 'value' и когда вычисляется выражение при обновлении индекса?",
+    "facts": ["Нужен индекс по выражению lower(col1).", "Выражение вычисляется при вставке строк и при обновлениях без HOT. При поиске используется значение, уже сохранённое в индексе."],
+    "evidence": [["indexes/indexes-expressional.md", "create index test1_lower_col1_idx"], ["indexes/indexes-expressional.md", "non-hot update"]]
+  },
+  {
+    "id": "q06",
+    "question": "Почему PostgreSQL может не использовать частичный индекс с предикатом x < 2 для запроса WHERE x < $1, если значение параметра при планировании неизвестно?",
+    "facts": ["На этапе планирования PostgreSQL должен установить, что из условия WHERE следует предикат индекса.", "При неизвестном значении параметра нельзя гарантировать, что из x < $1 следует x < 2 для всех возможных значений $1."],
+    "evidence": [["indexes/indexes-partial.md", "matching takes place at query planning time"]]
+  },
+  {
+    "id": "q07",
+    "question": "Почему Index Only Scan может обращаться к строкам таблицы, даже если все нужные столбцы есть в индексе?",
+    "facts": ["Для проверки видимости по MVCC сканирование проверяет бит страницы таблицы в карте видимости.", "Если бит не установлен, видимость строки нужно проверить в самой таблице."],
+    "evidence": [["indexes/indexes-index-only-scans.md", "an index-only scan, after finding a candidate index entry"]]
+  },
+  {
+    "id": "q08",
+    "question": "Когда индекс BRIN эффективен и что он хранит для диапазонов блоков таблицы?",
+    "facts": ["BRIN хранит сводные данные о значениях для диапазонов последовательных физических блоков.", "Индекс особенно эффективен, когда значения столбца коррелируют с физическим порядком строк. Вид сводки зависит от класса операторов. Для линейно упорядоченных значений это могут быть минимум и максимум."],
+    "evidence": [["indexes/indexes-types.md", "brin indexes (a shorthand for block range indexes)"]]
+  },
+  {
+    "id": "q09",
+    "question": "Что показывает оценка rows в выводе EXPLAIN PostgreSQL и что означают два числа в cost?",
+    "facts": ["Оценка rows показывает, сколько строк узел выдаст после фильтрации.", "Первое число оценивает работу до появления первой строки, второе — полную стоимость работы узла до завершения.", "Стоимость выражается в условных единицах планировщика."],
+    "evidence": [["query-plans/using-explain.md", "estimated start-up cost"], ["query-plans/using-explain.md", "the number emitted by the node"], ["query-plans/using-explain.md", "the costs are measured in arbitrary units"]]
+  },
+  {
+    "id": "q10",
+    "question": "Как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+    "facts": ["EXPLAIN ANALYZE действительно выполняет UPDATE и показывает фактическую статистику выполнения.", "Выполните BEGIN, затем EXPLAIN ANALYZE UPDATE ... и после этого ROLLBACK для отката изменений."],
+    "evidence": [["query-plans/using-explain.md", "actually runs the query"], ["query-plans/using-explain.md", "rollback;"]]
+  },
+  {
+    "id": "q11",
+    "question": "Что делают узлы Bitmap Index Scan и Bitmap Heap Scan и почему ORDER BY может потребовать отдельной сортировки?",
+    "facts": ["Bitmap Index Scan находит адреса подходящих строк по индексу. Bitmap Heap Scan читает эти строки из таблицы.", "Строки таблицы читаются в физическом порядке, поэтому порядок индекса теряется."],
+    "evidence": [["query-plans/using-explain.md", "the child plan node visits an index"], ["indexes/indexes-bitmap-scans.md", "any ordering of the original indexes is lost"]]
+  },
+  {
+    "id": "q12",
+    "question": "Сколько места на диске выделено моей базе на университетском сервере PostgreSQL?",
+    "facts": ["Документация PostgreSQL не содержит сведений о дисковой квоте конкретной базы на университетском сервере."],
+    "evidence": []
+  }
+]
