@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 logger = logging.getLogger("postgres_rag")
 STEP_LABELS = {
     "request": "Запрос",
-    "retrieval": "Векторный поиск",
+    "retrieval": "Векторный поиск и BM25",
     "context": "Итоговый контекст",
     "llm_call": "Вызов модели",
     "planner_error": "Ошибка планирования",

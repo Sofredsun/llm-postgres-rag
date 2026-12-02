@@ -41,14 +41,13 @@ def main():
         if unknown:
             parser.error(f"В контрольном наборе нет вопросов с ID {', '.join(sorted(unknown))}.")
         questions = [case for case in questions if case["id"] in args.question]
-    strategy = json.loads((REPORT / "retrieval_comparison.json").read_text(encoding="utf-8"))["selected"]
-    retrieval = Retrieval(corpus, strategy)
+    retrieval = Retrieval.selected(corpus)
     args.output.mkdir(parents=True, exist_ok=False)
     settings = {
         "model": os.getenv("MODEL_NAME", DEFAULT_MODEL),
         "context_budget_chars": CONTEXT_BUDGET,
         "corpus_fingerprint": corpus.fingerprint,
-        "strategy": strategy,
+        "strategy": retrieval.strategy,
         "questions": [case["id"] for case in questions],
     }
     save(args.output / "settings.json", settings)

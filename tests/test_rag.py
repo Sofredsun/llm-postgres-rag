@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -46,10 +47,13 @@ def test_published_explain_code_blocks_match_html():
         pytest.skip("Для сверки блоков нужен локально сохранённый исходный HTML.")
     soup = BeautifulSoup(html_path.read_bytes(), "html.parser")
     text = "\n".join(Corpus().lines["query-plans/using-explain.md"])
-    blocks = soup.select("#docContent .sect1 pre")
+    blocks = soup.select("#docContent > .sect1 pre")
     assert len(blocks) == 28
-    for block in blocks:
-        assert "\n" + block.get_text().strip("\n") + "\n```" in text
+    expected = [
+        ("sql" if "programlisting" in block.get("class", []) else "text", block.get_text().strip("\n"))
+        for block in blocks
+    ]
+    assert re.findall(r"^```(sql|text)\n(.*?)\n```$", text, re.MULTILINE | re.DOTALL) == expected
 
 
 @pytest.mark.parametrize(("payload", "validation"), [
@@ -72,6 +76,8 @@ def test_baseline_calls_model_once_even_on_validation_error(retrieval, payload, 
     assert result.validation == validation
     assert result.context_chars <= CONTEXT_BUDGET
     assert result.context
+    search = next(event for event in result.events if event["step"] == "retrieval")
+    assert search["vector_ids"] and search["bm25_ids"]
 
 
 def test_tools_resolve_corpus_lines_and_reject_other_paths(retrieval):
@@ -128,3 +134,16 @@ def test_insufficient_context_and_log_redaction(retrieval, monkeypatch):
     row = run_baseline(RunnableLambda(lambda _: AIMessage(content="fake-local-test-token")),
                        retrieval, "Как скрыть токен fake-local-test-token в журнале?").to_dict()
     assert "fake-local-test-token" not in json.dumps(row)
+
+
+def test_russian_paraphrase_finds_multicolumn_rule_and_round_trips(retrieval):
+    path = "indexes/indexes-multicolumn.md"
+    question = "Почему поиск по условию, ограничивающему только правый столбец составного индекса, может быть дорогим?"
+    hits = make_tools(retrieval)["search_docs"].invoke({"query": question, "k": 5})["hits"]
+    assert any(hit["path"] == path and hit["start"] <= 34 <= hit["end"] for hit in hits)
+    hit = next(hit for hit in hits if hit["path"] == path and hit["start"] <= 34 <= hit["end"])
+    assert hit["source_type"] == "postgresql_documentation"
+    chunk = retrieval.by_id[hit["id"]]
+    assert chunk.text == "\n".join(retrieval.corpus.lines[path][chunk.start - 1:chunk.end])
+    read = make_tools(retrieval)["read_file"].invoke({"path": path, "start": 34, "end": 34})
+    assert chunk.id in read["ids"]
