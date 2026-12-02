@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 
 ROOT = Path(__file__).resolve().parents[1] / "corpus"
 BASE = "https://www.postgresql.org/docs/17/"
+SOURCE_TYPE = "postgresql_documentation"
 PAGES = {"using-explain": "query-plans"} | dict.fromkeys(
     (
         "indexes-intro", "indexes-types", "indexes-multicolumn", "indexes-ordering",
@@ -105,8 +106,8 @@ def main():
         markdown = convert(html, url, str(args.date))
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(markdown, encoding="utf-8", newline="\n")
-        records[path] = {"url": url, "downloaded": str(args.date)}
-        print(f"Сохранён Markdown-файл {path}")
+        records[path] = {"url": url, "downloaded": str(args.date), "source_type": SOURCE_TYPE}
+        print(f"Сохранен Markdown-файл {path}")
     manifest.write_text(json.dumps(records, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 

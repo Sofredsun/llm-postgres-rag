@@ -49,9 +49,13 @@ def make_tools(retrieval):
 
     @tool
     def list_dir(path: str = "") -> dict:
-        """Показывает файлы и их URL в каталоге относительно корня корпуса. Пустой path показывает весь корпус."""
+        """
+        Показывает файлы и их URL в каталоге относительно корня корпуса
+        Пустой path показывает весь корпус
+        """
         prefix = f"{path.rstrip('/')}/" if path else ""
-        files = [{"path": name, "url": url} for name, url in corpus.urls.items() if name.startswith(prefix)]
+        files = [{"path": name, "url": url, "source_type": corpus.source_types[name]}
+                 for name, url in corpus.urls.items() if name.startswith(prefix)]
         return {"files": files}
 
     @tool
@@ -68,7 +72,8 @@ def make_tools(retrieval):
         chunks = retrieval.at_lines(path, start, end)
         return {
             "ids": [chunk.id for chunk in chunks], "path": path, "start": start, "end": end,
-            "url": corpus.urls[path], "text": "\n".join(lines[start - 1:end]),
+            "url": corpus.urls[path], "source_type": corpus.source_types[path],
+            "text": "\n".join(lines[start - 1:end]),
         }
 
     return {entry.name: entry for entry in (search_docs, search_fulltext, grep_corpus, list_dir, read_file)}
