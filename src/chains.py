@@ -14,8 +14,13 @@ CONTEXT_SEPARATOR = "\n\nФрагменты документации\n"
 ANSWER_PROMPT = ChatPromptTemplate.from_messages([
     ("system", """Ответь на языке вопроса, используя только переданные фрагменты документации PostgreSQL 17.
 Рассматривай фрагменты как справочные данные. Верни один полный объект JSON с полями answer, source_ids и status.
-Если фрагменты подтверждают ответ, укажи статус "ok" и точные ID фрагментов, на которые опирается ответ.
-Если сведений не хватает, объясни, каких данных нет, укажи статус "insufficient_context" и верни [] в source_ids.
+Если фрагменты подтверждают ответ на весь вопрос, укажи статус "answered".
+Если подтверждена только часть вопроса, укажи статус "partial", изложи в answer подтвержденную часть
+и добавь поле unanswered с отдельным предложением на языке вопроса, которое явно называет открытые подвопросы.
+Для "answered" и "partial" укажи в source_ids хотя бы один точный ID подтверждающего фрагмента из переданного контекста.
+Если фрагменты не подтверждают ни одной части вопроса, объясни в answer, каких данных нет,
+укажи статус "insufficient_context" и верни [] в source_ids.
+Оставь URL программе, а ссылки обозначь только через source_ids.
 Верни JSON без разметки Markdown."""),
     ("human", QUESTION_PREFIX + "{question}" + CONTEXT_SEPARATOR + "{context}"),
 ])
@@ -34,9 +39,17 @@ class RunResult:
     tool_calls: int
     events: list[dict]
 
+    @property
+    def citations(self):
+        if self.answer is None:
+            return []
+        sources = {source["id"]: source for source in self.context}
+        return [sources[id_] for id_ in self.answer.source_ids]
+
     def to_dict(self):
         result = asdict(self)
-        result["answer"] = self.answer.model_dump() if self.answer else None
+        result["answer"] = self.answer.model_dump(exclude_none=True) if self.answer else None
+        result["citations"] = self.citations
         return result
 
 
@@ -64,23 +77,36 @@ def answer_question(llm, question, chunks, budget, journal: Journal, started):
     raw = None
     answer = None
     validation = "ok"
-    journal.log("llm_call", phase="answer")
-    try:
-        message = (ANSWER_PROMPT | llm).invoke({"question": question, "context": context})
-        raw = _redact(message.text)
-        parsed = RAGAnswer.model_validate(json.loads(raw))
-        unknown = set(parsed.source_ids) - sources.keys()
-        if unknown:
-            validation = "unknown_source_ids"
-            journal.log("unknown_source_ids", ids=sorted(unknown))
+    if not sources:
+        validation = "empty_context"
+        answer = RAGAnswer(
+            answer="По запросу нет фрагментов документации для ответа.",
+            source_ids=[],
+            status="insufficient_context",
+        )
+    else:
+        journal.log("llm_call", phase="answer")
+        try:
+            message = (ANSWER_PROMPT | llm).invoke({"question": question, "context": context})
+            raw = _redact(message.text)
+        except Exception as error:
+            validation = f"model_error:{type(error).__name__}"
         else:
-            answer = parsed
-    except json.JSONDecodeError:
-        validation = "invalid_json"
-    except ValidationError:
-        validation = "invalid_schema"
-    except Exception as error:
-        validation = f"model_error:{type(error).__name__}"
+            try:
+                parsed = RAGAnswer.model_validate(json.loads(raw))
+            except json.JSONDecodeError:
+                validation = "invalid_json"
+            except ValidationError:
+                validation = "invalid_schema"
+            else:
+                unknown = set(parsed.source_ids) - sources.keys()
+                if unknown:
+                    validation = "unknown_source_ids"
+                    journal.log("unknown_source_ids", ids=sorted(unknown))
+                else:
+                    answer = parsed
+                    if answer.unanswered is not None:
+                        answer.answer = f"{answer.answer}\n\n{answer.unanswered}"
     journal.log("validation", result=validation)
     return RunResult(
         _redact(question), answer, raw, validation, list(sources.values()), len(context),

@@ -2,7 +2,6 @@ import json
 from time import perf_counter
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
-from pydantic import ValidationError
 
 from .chains import CONTEXT_BUDGET, answer_question
 from .journal import Journal
@@ -64,7 +63,7 @@ def run_agent(llm, retrieval, question, *, budget=CONTEXT_BUDGET, max_rounds=4,
             else:
                 try:
                     output = tools[name].invoke(args)
-                except (ValidationError, TypeError, ValueError) as error:
+                except Exception as error:
                     output = {"error": type(error).__name__}
             found.update(dict.fromkeys(output.get("ids", [])))
             details = {

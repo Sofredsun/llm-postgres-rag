@@ -44,20 +44,30 @@ class DemoLLM(RunnableLambda):
         question, context = content.removeprefix(QUESTION_PREFIX).split(CONTEXT_SEPARATOR, 1)
         case = self.cases[question]
         blocks = re.split(r"(?m)^\[([^\n\]]+\.md:L\d+-L\d+)\] ", context)
-        ids = []
-        for _, needle in case["evidence"]:
+        found = {}
+        for index, (_, needle) in enumerate(case["evidence"]):
             supports = next((id_ for id_, text in zip(blocks[1::2], blocks[2::2])
                              if needle.casefold() in text.casefold()), None)
             if supports:
-                ids.append(supports)
-        supported = bool(case["evidence"]) and len(ids) == len(case["evidence"])
-        result = {
-            "status": "ok" if supported else "insufficient_context",
-            "answer": (
-                " ".join(case["facts"])
-                if supported or not case["evidence"]
-                else "Фрагменты не подтверждают ответ на обе части вопроса."
-            ),
-            "source_ids": list(dict.fromkeys(ids)) if supported else [],
-        }
+                found[index] = supports
+        if not found:
+            answer = (
+                "В переданных фрагментах нет сведений для ответа."
+                if case["evidence"]
+                else " ".join(case["facts"])
+            )
+            result = {"status": "insufficient_context", "answer": answer, "source_ids": []}
+        else:
+            result = {
+                "status": "answered",
+                "answer": " ".join(case["facts"][index] for index in found),
+                "source_ids": list(dict.fromkeys(found.values())),
+            }
+            if len(found) < len(case["evidence"]):
+                missing = (
+                    "почему ORDER BY может потребовать сортировки"
+                    if 0 in found
+                    else "как работают Bitmap Index Scan и Bitmap Heap Scan"
+                )
+                result.update(status="partial", unanswered=f"По этим фрагментам нельзя объяснить, {missing}.")
         return AIMessage(content=json.dumps(result))

@@ -4,6 +4,8 @@ from typing import Annotated
 from langchain_core.tools import tool
 from pydantic import Field
 
+from .retrieval import VECTOR_K
+
 K = Annotated[int, Field(ge=1, le=5)]
 QUERY = Annotated[str, Field(min_length=1, max_length=300)]
 LINE = Annotated[int, Field(ge=1)]
@@ -19,9 +21,9 @@ def make_tools(retrieval):
         }
 
     @tool
-    def search_docs(query: QUERY, k: K = 3) -> dict:
+    def search_docs(query: QUERY) -> dict:
         """Ранжирует фрагменты по векторному сходству. Используй английские термины PostgreSQL."""
-        return hits_payload(retrieval.search_docs(query, k))
+        return hits_payload(retrieval.search_docs(query, k=VECTOR_K))
 
     @tool
     def search_fulltext(query: QUERY, k: K = 3) -> dict:

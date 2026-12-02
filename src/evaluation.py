@@ -33,7 +33,7 @@ def evidence_hits(sources, locations):
 
 def score_result(result, case):
     answer = result["answer"]
-    expected = "ok" if case["locations"] else "insufficient_context"
+    expected = "answered" if case["locations"] else "insufficient_context"
     cited = set(answer["source_ids"]) if answer else set()
     sources = [source for source in result["context"] if source["id"] in cited]
     locations = case["locations"]
@@ -53,7 +53,7 @@ def summarize(rows):
     citations = sum(row["score"]["citations"] for row in rows)
     return {
         "questions": len(rows),
-        "valid": sum(row["validation"] == "ok" for row in rows),
+        "valid": sum(row["validation"] in {"ok", "empty_context"} for row in rows),
         "model_errors": sum(row["validation"].startswith("model_error:") for row in rows),
         "correct_status": sum(row["score"]["status_correct"] for row in rows),
         "context_evidence_recall": sum(row["score"]["evidence_in_context"] for row in rows) / total if total else None,

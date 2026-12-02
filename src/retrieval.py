@@ -20,6 +20,7 @@ INDEX_FILE = "vectors.npz"
 MODEL_CACHE = INDEX_DIR / "model-cache"
 COMPARISON = ROOT / "report" / "retrieval_comparison.json"
 STRATEGIES = ("fixed", "sections")
+VECTOR_K = 5
 SOURCE_TYPE = "postgresql_documentation"
 REBUILD = "Пересоберите индексы командой python -m scripts.build_indexes."
 WORD = re.compile(r"[\w]+", re.UNICODE)
@@ -179,7 +180,7 @@ class Retrieval:
         ranked = np.argsort(-scores, kind="stable")[:k]
         return [(self.chunks[i], float(scores[i])) for i in ranked if not positive_only or scores[i] > 1e-9]
 
-    def search_docs(self, query: str, k: int = 5):
+    def search_docs(self, query: str, k: int = VECTOR_K):
         if not query.strip():
             return []
         vector = get_encoder(MODEL_CACHE).query(query)
