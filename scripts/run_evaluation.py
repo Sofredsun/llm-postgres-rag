@@ -1,16 +1,18 @@
 """Запускает оба режима RAG на общих вопросах и сохраняет отдельные журналы JSON."""
 
 import argparse
+import hashlib
 import json
 import os
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from src.agent import run_agent
 from src.baseline import run_baseline
 from src.chains import CONTEXT_BUDGET
 from src.config import DEFAULT_MODEL, make_llm
-from src.evaluation import load_questions, score_result, summarize
+from src.evaluation import QUESTIONS, judge_facts, load_questions, score_result, summarize
 from src.retrieval import ROOT, Corpus, Retrieval
 
 REPORT = ROOT / "report"
@@ -30,17 +32,19 @@ def main():
         help="Новый каталог для результатов прогона.",
     )
     args = parser.parse_args()
-    try:
-        llm = make_llm()
-    except RuntimeError as error:
-        parser.exit(2, f"{error}\n")
     corpus = Corpus()
-    questions = load_questions(corpus)
+    question_data = QUESTIONS.read_bytes()
+    questions = load_questions(corpus, data=question_data)
     if args.question:
         unknown = set(args.question) - {case["id"] for case in questions}
         if unknown:
             parser.error(f"В контрольном наборе нет вопросов с ID {', '.join(sorted(unknown))}.")
         questions = [case for case in questions if case["id"] in args.question]
+    try:
+        llm = make_llm()
+    except RuntimeError as error:
+        parser.exit(2, f"{error}\n")
+    judge = partial(judge_facts, llm)
     retrieval = Retrieval.selected(corpus)
     args.output.mkdir(parents=True, exist_ok=False)
     settings = {
@@ -49,6 +53,7 @@ def main():
         "corpus_fingerprint": corpus.fingerprint,
         "strategy": retrieval.strategy,
         "questions": [case["id"] for case in questions],
+        "questions_sha256": hashlib.sha256(question_data).hexdigest(),
     }
     save(args.output / "settings.json", settings)
     results = {mode: [] for mode in MODES}
@@ -56,9 +61,12 @@ def main():
         for mode, run in MODES.items():
             row = run(llm, retrieval, case["question"]).to_dict()
             row["id"] = case["id"]
+            row["type"] = case["type"]
             row["reference_facts"] = case["facts"]
             row["reference_locations"] = case["locations"]
-            row["score"] = score_result(row, case)
+            row["reference_passages"] = case["reference_passages"]
+            row["missing_data"] = case.get("missing_data")
+            row["score"] = score_result(row, case, judge=judge)
             results[mode].append(row)
             save(args.output / f"{case['id']}-{mode}.json", row)
             mode_label = "базовый RAG" if mode == "baseline" else "агентский RAG"
