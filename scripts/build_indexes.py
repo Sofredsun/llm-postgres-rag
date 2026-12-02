@@ -2,7 +2,7 @@
 
 import json
 
-from src.evaluation import evidence_hits, load_questions
+from src.evaluation import evidence_hits, load_questions, passage_locations
 from src.retrieval import COMPARISON, ENCODER, ROOT, STRATEGIES, Corpus, Retrieval, build_indexes
 
 REPORT = ROOT / "report"
@@ -13,6 +13,7 @@ EXPLAIN = "query-plans/using-explain.md"
 def comparison_probes(questions):
     cases = {case["id"]: case for case in questions}
     multicolumn = cases["q01"]
+    update = cases["q10"]
     return [
         multicolumn,
         {**multicolumn, "id": "q01_ru",
@@ -21,19 +22,16 @@ def comparison_probes(questions):
                    "Планировщик в таком случае обычно предпочитает последовательное сканирование таблицы."]},
         {**multicolumn, "id": "q01_en",
          "question": "Which conditions in a = 5 AND b >= 42 AND c < 77 bound the scan of a multicolumn B-tree index on (a, b, c)?"},
-        cases["q06"],
-        cases["q10"],
+        {**cases["q06"],
+         "question": "Почему PostgreSQL может не использовать частичный индекс с предикатом x < 2 для запроса WHERE x < $1, если значение параметра при планировании неизвестно?"},
+        {**update,
+         "question": "Как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+         "facts": update["facts"][:2], "reference_passages": update["reference_passages"][:2]},
     ]
 
 
 def probe_result(corpus, retrieval, case):
-    locations = case["locations"]
-    expected = [(path, line, line) for path, line in locations]
-    if case["id"] == "q10":
-        path, rollback = locations[1]
-        lines = corpus.lines[path]
-        opening = max(i for i in range(rollback - 1) if lines[i].strip() == "```text") + 1
-        expected[1] = (path, opening + 1, rollback)
+    expected = passage_locations(case["reference_passages"])
     hits = []
     for rank, (chunk, score) in enumerate(retrieval.search_docs(case["question"], K), 1):
         hits.append({**chunk.source(), "rank": rank, "score": round(score, 6),
@@ -51,10 +49,10 @@ def probe_result(corpus, retrieval, case):
             {"path": path, "start": start, "end": end, "text": "\n".join(corpus.lines[path][start - 1:end])}
             for path, start, end in expected
         ],
-        "locations": locations,
+        "locations": [(path, start) for path, start, _ in expected],
         "hits": hits,
-        "evidence_hits": evidence_hits(hits, locations),
-        "evidence_total": len(locations),
+        "evidence_hits": evidence_hits(hits, expected),
+        "evidence_total": len(expected),
         "answer_sufficient": not missing,
         "missing_required_lines": missing,
     }
@@ -149,9 +147,10 @@ def main():
     for entry in questions:
         hits = [{**chunk.source(), "score": round(score, 6)}
                 for chunk, score in retrieval.search_docs(entry["question"], K)]
+        locations = passage_locations(entry["reference_passages"])
         offline[entry["id"]] = {
-            "hits": hits, "evidence_hits": evidence_hits(hits, entry["locations"]),
-            "evidence_total": len(entry["locations"]),
+            "hits": hits, "evidence_hits": evidence_hits(hits, locations),
+            "evidence_total": len(locations),
         }
     save(REPORT / "offline_retrieval.json", offline)
     for strategy, entry in results.items():

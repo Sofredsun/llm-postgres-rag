@@ -17,7 +17,10 @@ def russian_demo_case(retrieval):
     def make_case(case_id, question, facts):
         llm = DemoLLM(retrieval.corpus)
         reference = next(case for case in llm.cases.values() if case["id"] == case_id)
-        case = {**reference, "question": question, "facts": facts}
+        case = {**reference, "question": question}
+        if reference.get("missing_data"):
+            case["missing_data"] = facts[0]
+        case["facts"] = facts
         llm.cases = {question: case}
         return llm, case
 

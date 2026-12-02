@@ -27,12 +27,12 @@ class DemoLLM(RunnableLambda):
                 return self._call(step, "search_fulltext", query="university disk quota gigabytes", k=2)
             return AIMessage(content="[]")
         if not step:
-            return self._call(step, "grep_corpus", needle=case["evidence"][0][1], limit=1)
+            return self._call(step, "grep_corpus", needle=case["reference_passages"][0]["excerpt"], limit=1)
         if step == 1:
             match = results[0]["matches"][0]
             return self._call(step, "read_file", path=match["path"], start=match["line"], end=match["line"])
         if step == 2:
-            return self._call(step, "grep_corpus", needle=case["evidence"][1][1], limit=1)
+            return self._call(step, "grep_corpus", needle=case["reference_passages"][1]["excerpt"], limit=1)
         return AIMessage(content=json.dumps(results[1]["ids"] + results[2]["ids"]))
 
     @staticmethod
@@ -45,17 +45,14 @@ class DemoLLM(RunnableLambda):
         case = self.cases[question]
         blocks = re.split(r"(?m)^\[([^\n\]]+\.md:L\d+-L\d+)\] ", context)
         found = {}
-        for index, (_, needle) in enumerate(case["evidence"]):
+        passages = case["reference_passages"]
+        for index, passage in enumerate(passages):
             supports = next((id_ for id_, text in zip(blocks[1::2], blocks[2::2])
-                             if needle.casefold() in text.casefold()), None)
+                             if passage["excerpt"].casefold() in text.casefold()), None)
             if supports:
                 found[index] = supports
         if not found:
-            answer = (
-                "В переданных фрагментах нет сведений для ответа."
-                if case["evidence"]
-                else " ".join(case["facts"])
-            )
+            answer = case.get("missing_data", "В переданных фрагментах нет сведений для ответа.")
             result = {"status": "insufficient_context", "answer": answer, "source_ids": []}
         else:
             result = {
@@ -63,7 +60,7 @@ class DemoLLM(RunnableLambda):
                 "answer": " ".join(case["facts"][index] for index in found),
                 "source_ids": list(dict.fromkeys(found.values())),
             }
-            if len(found) < len(case["evidence"]):
+            if len(found) < len(passages):
                 missing = (
                     "почему ORDER BY может потребовать сортировки"
                     if 0 in found

@@ -34,7 +34,7 @@ def test_partial_answer_cites_only_the_supported_first_part(retrieval, mode, mon
     case = next(case for case in load_questions(retrieval.corpus) if case["id"] == "q11")
     path, line = case["locations"][0]
     chunk = retrieval.at_lines(path, line, line)[0]
-    assert case["evidence"][1][1].casefold() not in chunk.text.casefold()
+    assert case["reference_passages"][1]["excerpt"].casefold() not in chunk.text.casefold()
     tool_call = DemoLLM._call(0, "read_file", path=path, start=line, end=line)
     unanswered = "По этим фрагментам нельзя объяснить, почему ORDER BY может потребовать сортировки."
     payload = {"answer": case["facts"][0], "source_ids": [chunk.id], "status": "partial", "unanswered": unanswered}
