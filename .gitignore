@@ -6,5 +6,6 @@ __pycache__/
 .ipynb_checkpoints/
 corpus/html/
 /indexes/
+/report/runs/
 *.zip
 .idea/
