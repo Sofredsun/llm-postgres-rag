@@ -1,10 +1,12 @@
 import json
+from itertools import islice
 from time import perf_counter
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
 from .chains import CONTEXT_BUDGET, answer_question
 from .journal import Journal
+from .retrieval import VECTOR_K
 from .tools import make_tools
 
 PLANNER = """Найди в документации PostgreSQL 17 фрагменты для ответа на вопрос.
@@ -15,13 +17,14 @@ PLANNER = """Найди в документации PostgreSQL 17 фрагмен
 
 
 def run_agent(llm, retrieval, question, *, budget=CONTEXT_BUDGET, max_rounds=4,
-              max_tools=8, journal=None):
+              max_tools=8, journal=None, fixed_k=False):
     if not (1 <= max_rounds <= 10 and 1 <= max_tools <= 20):
         raise ValueError("Допустимо от 1 до 10 шагов агента и от 1 до 20 вызовов инструментов.")
     started = perf_counter()
     journal = journal if journal is not None else Journal(echo=False)
-    journal.log("request", mode="agent", question=question, max_rounds=max_rounds, max_tools=max_tools)
-    tools = make_tools(retrieval)
+    settings = {"k": VECTOR_K} if fixed_k else {}
+    journal.log("request", mode="agent", question=question, max_rounds=max_rounds, max_tools=max_tools, **settings)
+    tools = make_tools(retrieval, fixed_k=fixed_k)
     planner = llm.bind_tools(list(tools.values()))
     messages = [SystemMessage(content=PLANNER), HumanMessage(content=question)]
     found = {}
@@ -79,4 +82,5 @@ def run_agent(llm, retrieval, question, *, budget=CONTEXT_BUDGET, max_rounds=4,
             break
     ordered = dict.fromkeys([*preferred, *found])
     journal.log("agent_stop", reason=reason, found_ids=list(found), preferred_ids=preferred)
-    return answer_question(llm, question, (retrieval.by_id[id_] for id_ in ordered), budget, journal, started)
+    selected = islice(ordered, VECTOR_K) if fixed_k else ordered
+    return answer_question(llm, question, (retrieval.by_id[id_] for id_ in selected), budget, journal, started)

@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -8,7 +9,34 @@ from scripts.demo_fixture import DemoLLM
 from src.agent import run_agent
 from src.baseline import run_baseline
 from src.evaluation import load_questions
+from src.retrieval import Corpus
 from src.tools import make_tools
+
+
+def test_final_agent_uses_fixed_bm25_k_and_context_chunk_limit():
+    corpus = Corpus()
+    chunks = corpus.chunks("sections")[:6]
+    requested = []
+
+    def search(query, k):
+        requested.append(k)
+        return [(chunk, 1.0) for chunk in chunks[:k]]
+
+    first = chunks[5]
+    retrieval = SimpleNamespace(
+        corpus=corpus, by_id={chunk.id: chunk for chunk in chunks},
+        search_fulltext=search, at_lines=lambda *_: [first],
+    )
+    calls = [
+        DemoLLM._call(0, "read_file", path=first.path, start=first.start, end=first.start).tool_calls[0],
+        DemoLLM._call(1, "search_fulltext", query="B-tree").tool_calls[0],
+    ]
+    payload = {"status": "answered", "answer": "Ответ.", "source_ids": [first.id]}
+    llm = RunnableLambda(lambda _: AIMessage(content=json.dumps(payload)))
+    llm.bind_tools = lambda _: RunnableLambda(lambda _: AIMessage(content="", tool_calls=calls))
+    result = run_agent(llm, retrieval, "B-tree", fixed_k=True, max_rounds=1, budget=50_000)
+    assert requested == [5]
+    assert [source["id"] for source in result.context] == [chunk.id for chunk in [first, *chunks[:4]]]
 
 
 def test_vector_search_always_requests_five_hits(retrieval, monkeypatch):

@@ -11,7 +11,7 @@ QUERY = Annotated[str, Field(min_length=1, max_length=300)]
 LINE = Annotated[int, Field(ge=1)]
 
 
-def make_tools(retrieval):
+def make_tools(retrieval, *, fixed_k=False):
     corpus = retrieval.corpus
 
     def hits_payload(hits):
@@ -29,6 +29,14 @@ def make_tools(retrieval):
     def search_fulltext(query: QUERY, k: K = 3) -> dict:
         """Ранжирует фрагменты с помощью BM25. Ищи по английским терминам, фрагментам SQL или именам узлов плана."""
         return hits_payload(retrieval.search_fulltext(query, k))
+
+    @tool("search_fulltext")
+    def search_fulltext_fixed(query: QUERY) -> dict:
+        """
+        Ранжирует фрагменты с помощью BM25.
+        Ищи по английским терминам, фрагментам SQL или именам узлов плана.
+        """
+        return hits_payload(retrieval.search_fulltext(query, k=VECTOR_K))
 
     @tool
     def grep_corpus(needle: QUERY, path: str = "", limit: K = 5) -> dict:
@@ -78,4 +86,5 @@ def make_tools(retrieval):
             "text": "\n".join(lines[start - 1:end]),
         }
 
-    return {entry.name: entry for entry in (search_docs, search_fulltext, grep_corpus, list_dir, read_file)}
+    fulltext = search_fulltext_fixed if fixed_k else search_fulltext
+    return {entry.name: entry for entry in (search_docs, fulltext, grep_corpus, list_dir, read_file)}
