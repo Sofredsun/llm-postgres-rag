@@ -1,0 +1,246 @@
+{
+  "question": "Что делают узлы Bitmap Index Scan и Bitmap Heap Scan и почему ORDER BY может потребовать отдельной сортировки?",
+  "answer": {
+    "answer": "Узел Bitmap Index Scan сканирует индекс(ы) для поиска строк, удовлетворяющих условиям запроса, и формирует в памяти битовую карту (bitmap) с физическими позициями этих строк в таблице. Узел Bitmap Heap Scan затем использует эту битовую карту для извлечения фактических данных из таблицы (heap), посещая строки в физическом порядке. ORDER BY может потребовать отдельной сортировки, потому что при использовании битовых сканов порядок строк, возвращаемых из таблицы, определяется физическим расположением данных (порядком битовой карты), а не логическим порядком индекса. В результате любой исходный порядок, который мог бы быть обеспечен индексом, теряется, и если в запросе есть условие ORDER BY, планировщик должен добавить отдельный шаг сортировки (Sort node), чтобы упорядочить результаты.",
+    "source_ids": [
+      "indexes/indexes-bitmap-scans.md:L14-L15",
+      "query-plans/using-explain.md:L155-L183",
+      "query-plans/using-explain.md:L381-L404"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Узел Bitmap Index Scan сканирует индекс(ы) для поиска строк, удовлетворяющих условиям запроса, и формирует в памяти битовую карту (bitmap) с физическими позициями этих строк в таблице. Узел Bitmap Heap Scan затем использует эту битовую карту для извлечения фактических данных из таблицы (heap), посещая строки в физическом порядке. ORDER BY может потребовать отдельной сортировки, потому что при использовании битовых сканов порядок строк, возвращаемых из таблицы, определяется физическим расположением данных (порядком битовой карты), а не логическим порядком индекса. В результате любой исходный порядок, который мог бы быть обеспечен индексом, теряется, и если в запросе есть условие ORDER BY, планировщик должен добавить отдельный шаг сортировки (Sort node), чтобы упорядочить результаты.\",\n  \"source_ids\": [\n    \"indexes/indexes-bitmap-scans.md:L14-L15\",\n    \"query-plans/using-explain.md:L155-L183\",\n    \"query-plans/using-explain.md:L381-L404\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-index-only-scans.md:L6-L13",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-INDEX-ONLY-SCANS\"></a>\n\n# 11.9. Index-Only Scans and Covering Indexes\n\nAll indexes in PostgreSQL are secondary indexes, meaning that each index is stored separately from the table's main data area (which is called the table's heap in PostgreSQL terminology). This means that in an ordinary index scan, each row retrieval requires fetching data from both the index and the heap. Furthermore, while the index entries that match a given indexable `WHERE` condition are usually close together in the index, the table rows they reference might be anywhere in the heap. The heap-access portion of an index scan thus involves a lot of random access into the heap, which can be slow, particularly on traditional rotating media. (As described in [Section 11.5](https://www.postgresql.org/docs/17/indexes-bitmap-scans.html), bitmap scans try to alleviate this cost by doing the heap accesses in sorted order, but that only goes so far.)\n\nTo solve this performance problem, PostgreSQL supports index-only scans, which can answer queries from an index alone without any heap access. The basic idea is to return values directly out of each index entry instead of consulting the associated heap entry. There are two fundamental restrictions on when this method can be used:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L381-L404",
+      "path": "query-plans/using-explain.md",
+      "start": 381,
+      "end": 404,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN ANALYZE SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 100 AND t1.unique2 = t2.unique2 ORDER BY t1.fivethous;\n\n                                                                 QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------------​------\n Sort  (cost=713.05..713.30 rows=100 width=488) (actual time=2.995..3.002 rows=100 loops=1)\n   Sort Key: t1.fivethous\n   Sort Method: quicksort  Memory: 74kB\n   ->  Hash Join  (cost=226.23..709.73 rows=100 width=488) (actual time=0.515..2.920 rows=100 loops=1)\n         Hash Cond: (t2.unique2 = t1.unique2)\n         ->  Seq Scan on tenk2 t2  (cost=0.00..445.00 rows=10000 width=244) (actual time=0.026..1.790 rows=10000 loops=1)\n         ->  Hash  (cost=224.98..224.98 rows=100 width=244) (actual time=0.476..0.477 rows=100 loops=1)\n               Buckets: 1024  Batches: 1  Memory Usage: 35kB\n               ->  Bitmap Heap Scan on tenk1 t1  (cost=5.06..224.98 rows=100 width=244) (actual time=0.030..0.450 rows=100 loops=1)\n                     Recheck Cond: (unique1 < 100)\n                     Heap Blocks: exact=90\n                     ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.013..0.013 rows=100 loops=1)\n                           Index Cond: (unique1 < 100)\n Planning Time: 0.187 ms\n Execution Time: 3.036 ms\n```\n"
+    },
+    {
+      "id": "indexes/indexes-bitmap-scans.md:L14-L15",
+      "path": "indexes/indexes-bitmap-scans.md",
+      "start": 14,
+      "end": 15,
+      "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "To combine multiple indexes, the system scans each needed index and prepares a bitmap in memory giving the locations of table rows that are reported as matching that index's conditions. The bitmaps are then ANDed and ORed together as needed by the query. Finally, the actual table rows are visited and returned. The table rows are visited in physical order, because that is how the bitmap is laid out; this means that any ordering of the original indexes is lost, and so a separate sort step will be needed if the query has an `ORDER BY` clause. For this reason, and because each additional index scan adds extra time, the planner will sometimes choose to use a simple index scan even though additional indexes are available that could have been used as well.\n"
+    },
+    {
+      "id": "indexes/indexes-ordering.md:L6-L13",
+      "path": "indexes/indexes-ordering.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-ORDERING\"></a>\n\n# 11.4. Indexes and `ORDER BY`\n\nIn addition to simply finding the rows to be returned by a query, an index may be able to deliver them in a specific sorted order. This allows a query's `ORDER BY` specification to be honored without a separate sorting step. Of the index types currently supported by PostgreSQL, only B-tree can produce sorted output — the other index types return matching rows in an unspecified, implementation-dependent order.\n\nThe planner will consider satisfying an `ORDER BY` specification either by scanning an available index that matches the specification, or by scanning the table in physical order and doing an explicit sort. For a query that requires scanning a large fraction of the table, an explicit sort is likely to be faster than using an index because it requires less disk I/O due to following a sequential access pattern. Indexes are more useful when only a few rows need be fetched. An important special case is `ORDER BY` in combination with `LIMIT` `n`: an explicit sort will have to process all the data to identify the first `n` rows, but if there is an index matching the `ORDER BY`, the first `n` rows can be retrieved directly, without scanning the remainder at all.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    }
+  ],
+  "context_chars": 6814,
+  "elapsed_s": 2.6854,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Что делают узлы Bitmap Index Scan и Bitmap Heap Scan и почему ORDER BY может потребовать отдельной сортировки?"
+    },
+    {
+      "t": 0.047,
+      "step": "retrieval",
+      "k": 5,
+      "method": "weighted_rrf",
+      "vector_ids": [
+        "indexes/indexes-index-only-scans.md:L6-L13",
+        "query-plans/using-explain.md:L381-L404",
+        "indexes/indexes-ordering.md:L6-L13",
+        "indexes/indexes-bitmap-scans.md:L14-L15",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "bm25_ids": [
+        "indexes/indexes-index-only-scans.md:L6-L13",
+        "query-plans/using-explain.md:L79-L97",
+        "indexes/indexes-bitmap-scans.md:L14-L15",
+        "query-plans/using-explain.md:L381-L404",
+        "query-plans/using-explain.md:L457-L481"
+      ],
+      "hits": [
+        {
+          "id": "indexes/indexes-index-only-scans.md:L6-L13",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.04918032786885246
+        },
+        {
+          "id": "query-plans/using-explain.md:L381-L404",
+          "path": "query-plans/using-explain.md",
+          "start": 381,
+          "end": 404,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.04788306451612903
+        },
+        {
+          "id": "indexes/indexes-bitmap-scans.md:L14-L15",
+          "path": "indexes/indexes-bitmap-scans.md",
+          "start": 14,
+          "end": 15,
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.04712301587301587
+        },
+        {
+          "id": "indexes/indexes-ordering.md:L6-L13",
+          "path": "indexes/indexes-ordering.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 0.031746031746031744
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.03076923076923077
+        }
+      ]
+    },
+    {
+      "t": 0.047,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L6-L13",
+        "query-plans/using-explain.md:L381-L404",
+        "indexes/indexes-bitmap-scans.md:L14-L15",
+        "indexes/indexes-ordering.md:L6-L13",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "chars": 6814,
+      "budget": 8000
+    },
+    {
+      "t": 0.047,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 2.685,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-bitmap-scans.md:L14-L15",
+      "path": "indexes/indexes-bitmap-scans.md",
+      "start": 14,
+      "end": 15,
+      "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "To combine multiple indexes, the system scans each needed index and prepares a bitmap in memory giving the locations of table rows that are reported as matching that index's conditions. The bitmaps are then ANDed and ORed together as needed by the query. Finally, the actual table rows are visited and returned. The table rows are visited in physical order, because that is how the bitmap is laid out; this means that any ordering of the original indexes is lost, and so a separate sort step will be needed if the query has an `ORDER BY` clause. For this reason, and because each additional index scan adds extra time, the planner will sometimes choose to use a simple index scan even though additional indexes are available that could have been used as well.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L381-L404",
+      "path": "query-plans/using-explain.md",
+      "start": 381,
+      "end": 404,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN ANALYZE SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 100 AND t1.unique2 = t2.unique2 ORDER BY t1.fivethous;\n\n                                                                 QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------------​------\n Sort  (cost=713.05..713.30 rows=100 width=488) (actual time=2.995..3.002 rows=100 loops=1)\n   Sort Key: t1.fivethous\n   Sort Method: quicksort  Memory: 74kB\n   ->  Hash Join  (cost=226.23..709.73 rows=100 width=488) (actual time=0.515..2.920 rows=100 loops=1)\n         Hash Cond: (t2.unique2 = t1.unique2)\n         ->  Seq Scan on tenk2 t2  (cost=0.00..445.00 rows=10000 width=244) (actual time=0.026..1.790 rows=10000 loops=1)\n         ->  Hash  (cost=224.98..224.98 rows=100 width=244) (actual time=0.476..0.477 rows=100 loops=1)\n               Buckets: 1024  Batches: 1  Memory Usage: 35kB\n               ->  Bitmap Heap Scan on tenk1 t1  (cost=5.06..224.98 rows=100 width=244) (actual time=0.030..0.450 rows=100 loops=1)\n                     Recheck Cond: (unique1 < 100)\n                     Heap Blocks: exact=90\n                     ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.013..0.013 rows=100 loops=1)\n                           Index Cond: (unique1 < 100)\n Planning Time: 0.187 ms\n Execution Time: 3.036 ms\n```\n"
+    }
+  ],
+  "id": "q11",
+  "type": "multi_source",
+  "reference_facts": [
+    "Bitmap Index Scan находит адреса подходящих строк по индексу. Bitmap Heap Scan читает эти строки из таблицы.",
+    "При чтении строк в физическом порядке порядок индекса теряется, поэтому для ORDER BY нужна отдельная сортировка."
+  ],
+  "reference_locations": [
+    [
+      "query-plans/using-explain.md",
+      94
+    ],
+    [
+      "indexes/indexes-bitmap-scans.md",
+      14
+    ]
+  ],
+  "reference_passages": [
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 94,
+      "end": 94,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "excerpt": "the child plan node visits an index",
+      "text": "Here the planner has decided to use a two-step plan: the child plan node visits an index to find the locations of rows matching the index condition, and then the upper plan node actually fetches those rows from the table itself. Fetching rows separately is much more expensive than reading them sequentially, but because not all the pages of the table have to be visited, this is still cheaper than a sequential scan. (The reason for using two plan levels is that the upper plan node sorts the row locations identified by the index into physical order before reading them, to minimize the cost of separate fetches. The “bitmap” mentioned in the node names is the mechanism that does the sorting.)"
+    },
+    {
+      "path": "indexes/indexes-bitmap-scans.md",
+      "start": 14,
+      "end": 14,
+      "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html",
+      "excerpt": "any ordering of the original indexes is lost",
+      "text": "To combine multiple indexes, the system scans each needed index and prepares a bitmap in memory giving the locations of table rows that are reported as matching that index's conditions. The bitmaps are then ANDed and ORed together as needed by the query. Finally, the actual table rows are visited and returned. The table rows are visited in physical order, because that is how the bitmap is laid out; this means that any ordering of the original indexes is lost, and so a separate sort step will be needed if the query has an `ORDER BY` clause. For this reason, and because each additional index scan adds extra time, the planner will sometimes choose to use a simple index scan even though additional indexes are available that could have been used as well."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "partial",
+    "status_matches_reference_context": false,
+    "evidence_total": 2,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 3,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

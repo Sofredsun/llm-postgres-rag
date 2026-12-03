@@ -14,7 +14,7 @@
   "k": 5,
   "sufficiency_rule": "Пять найденных фрагментов вместе содержат все строки, подтверждающие эталонные факты.",
   "selection_rule": "По убыванию числа достаточных ответов, покрытия эталонных мест и числа целых блоков Markdown.",
-  "selection_reason": "При равной полноте поиска сохранено больше целых блоков Markdown.",
+  "selection_reason": "Больше вопросов с достаточным текстом в первых пяти результатах.",
   "selected": "sections",
   "strategies": {
     "fixed": {
@@ -377,9 +377,9 @@
           "expected_passages": [
             {
               "path": "query-plans/using-explain.md",
-              "start": 482,
-              "end": 482,
-              "text": "Keep in mind that because `EXPLAIN ANALYZE` actually runs the query, any side-effects will happen as usual, even though whatever results the query might output are discarded in favor of printing the `EXPLAIN` data. If you want to analyze a data-modifying query without changing your tables, you can roll the command back afterwards, for example:"
+              "start": 354,
+              "end": 354,
+              "text": "It is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:"
             },
             {
               "path": "query-plans/using-explain.md",
@@ -391,11 +391,11 @@
           "locations": [
             [
               "query-plans/using-explain.md",
-              482
+              354
             ],
             [
               "query-plans/using-explain.md",
-              500
+              485
             ]
           ],
           "hits": [
@@ -460,14 +460,19 @@
               "text": "         Heap Blocks: exact=10\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..4.36 rows=10 width=0) (actual time=0.004..0.004 rows=10 loops=1)\n               Index Cond: (unique1 < 10)\n   ->  Index Scan using tenk2_unique2 on tenk2 t2  (cost=0.29..7.90 rows=1 width=244) (actual time=0.003..0.003 rows=1 loops=10)\n         Index Cond: (unique2 = t1.unique2)\n Planning Time: 0.485 ms\n Execution Time: 0.073 ms\n```\n\nNote that the “actual time” values are in milliseconds of real time, whereas the `cost` estimates are expressed in arbitrary units; so they are unlikely to match up. The thing that's usually most important to look for is whether the estimated row counts are reasonably close to reality. In this example the estimates were all dead-on, but that's quite unusual in practice.\n\nIn some query plans, it is possible for a subplan node to be executed more than once. For example, the inner index scan will be executed once per outer row in the above nested-loop plan. In such cases, the `loops` value reports the total number of executions of the node, and the actual time and rows values shown are averages per-execution. This is done to make the numbers comparable with the way that the cost estimates are shown. Multiply by the `loops` value to get the total time actually spent in the node. In the above example, we spent a total of 0.030 milliseconds executing the index scans on `tenk2`.\n\nIn some cases `EXPLAIN ANALYZE` shows additional execution statistics beyond the plan node execution times and row counts. For example, Sort and Hash nodes provide extra information:\n\n```text\nEXPLAIN ANALYZE SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 100 AND t1.unique2 = t2.unique2 ORDER BY t1.fivethous;\n\n                                                                 QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------------​------\n Sort  (cost=713.05..713.30 rows=100 width=488) (actual time=2.995..3.002 rows=100 loops=1)\n   Sort Key: t1.fivethous\n   Sort Method: quicksort  Memory: 74kB\n   ->  Hash Join  (cost=226.23..709.73 rows=100 width=488) (actual time=0.515..2.920 rows=100 loops=1)"
             }
           ],
-          "evidence_hits": 2,
+          "evidence_hits": 0,
           "evidence_total": 2,
-          "answer_sufficient": true,
-          "missing_required_lines": []
+          "answer_sufficient": false,
+          "missing_required_lines": [
+            [
+              "query-plans/using-explain.md",
+              354
+            ]
+          ]
         }
       },
-      "sufficient_questions": 5,
-      "evidence_hits": 6,
+      "sufficient_questions": 4,
+      "evidence_hits": 4,
       "evidence_total": 6,
       "source_checks": {
         "id_path_lines_id": true,
@@ -853,9 +858,9 @@
           "expected_passages": [
             {
               "path": "query-plans/using-explain.md",
-              "start": 482,
-              "end": 482,
-              "text": "Keep in mind that because `EXPLAIN ANALYZE` actually runs the query, any side-effects will happen as usual, even though whatever results the query might output are discarded in favor of printing the `EXPLAIN` data. If you want to analyze a data-modifying query without changing your tables, you can roll the command back afterwards, for example:"
+              "start": 354,
+              "end": 354,
+              "text": "It is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:"
             },
             {
               "path": "query-plans/using-explain.md",
@@ -867,11 +872,11 @@
           "locations": [
             [
               "query-plans/using-explain.md",
-              482
+              354
             ],
             [
               "query-plans/using-explain.md",
-              500
+              485
             ]
           ],
           "hits": [

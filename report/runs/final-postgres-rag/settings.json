@@ -1,0 +1,43 @@
+{
+  "model": "qwen3.8-27b",
+  "context_budget_chars": 8000,
+  "corpus_fingerprint": "a3ac55ec012dc167a0bc9cf6b0de6b9d7c1fdd6946d1712dae24118baf8b6295",
+  "strategy": "sections",
+  "questions": [
+    "q01",
+    "q02",
+    "q03",
+    "q04",
+    "q05",
+    "q06",
+    "q07",
+    "q08",
+    "q09",
+    "q10",
+    "q11",
+    "q12"
+  ],
+  "questions_sha256": "7d83f44a495aa56a56c91fe6d73af26ab68aa6d134fab569d57b45f08cba6ac1",
+  "run_type": "final",
+  "k": 5,
+  "max_context_chunks": 5,
+  "encoder": {
+    "model": "intfloat/multilingual-e5-base",
+    "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+    "dimensions": 768,
+    "query_prefix": "query: ",
+    "passage_prefix": "passage: ",
+    "max_tokens": 512,
+    "passage_token_overlap": 64,
+    "pooling": "masked mean; L2 per window; mean and L2 across passage windows",
+    "similarity": "cosine"
+  },
+  "vector_index_sha256": "e9d992f36333ee8a0cc8acb5748dcb912d81735f503ed92f61aeb0d031e27653",
+  "temperature": 0.0,
+  "thinking": false,
+  "max_retries": 0,
+  "agent_max_rounds": 4,
+  "agent_max_tools": 8,
+  "preflight_llm_calls": 1,
+  "answer_review": "manual_pending"
+}

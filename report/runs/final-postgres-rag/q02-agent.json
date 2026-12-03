@@ -1,0 +1,438 @@
+{
+  "question": "Какой тип индекса PostgreSQL может возвращать строки в порядке ORDER BY x и почему это полезно при LIMIT? Как включить в такой индекс столбец payload, который нужен в SELECT, но не должен входить в ключ?",
+  "answer": {
+    "answer": "Тип индекса B-tree может возвращать строки в порядке ORDER BY x, так как он хранит данные в отсортированном виде. Это полезно при использовании LIMIT, потому что планировщик может остановиться после извлечения нужного количества строк, не сканируя весь индекс или таблицу. Чтобы включить столбец payload, который нужен в SELECT, но не должен входить в ключ индекса, следует использовать клаузу INCLUDE при создании индекса (например, CREATE INDEX ... ON tab(x) INCLUDE (payload)). Это позволяет выполнять index-only scan, получая значение payload непосредственно из индекса без обращения к таблице.",
+    "source_ids": [
+      "indexes/indexes-index-only-scans.md:L34-L55",
+      "indexes/indexes-index-only-scans.md:L14-L31"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Тип индекса B-tree может возвращать строки в порядке ORDER BY x, так как он хранит данные в отсортированном виде. Это полезно при использовании LIMIT, потому что планировщик может остановиться после извлечения нужного количества строк, не сканируя весь индекс или таблицу. Чтобы включить столбец payload, который нужен в SELECT, но не должен входить в ключ индекса, следует использовать клаузу INCLUDE при создании индекса (например, CREATE INDEX ... ON tab(x) INCLUDE (payload)). Это позволяет выполнять index-only scan, получая значение payload непосредственно из индекса без обращения к таблице.\",\n  \"source_ids\": [\n    \"indexes/indexes-index-only-scans.md:L34-L55\",\n    \"indexes/indexes-index-only-scans.md:L14-L31\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-multicolumn.md:L34-L35",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 35,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index.\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L34-L55",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 34,
+      "end": 55,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "In short, while an index-only scan is possible given the two fundamental requirements, it will be a win only if a significant fraction of the table's heap pages have their all-visible map bits set. But tables in which a large fraction of the rows are unchanging are common enough to make this type of scan very useful in practice.\n\nTo make effective use of the index-only scan feature, you might choose to create a covering index, which is an index specifically designed to include the columns needed by a particular type of query that you run frequently. Since queries typically need to retrieve more columns than just the ones they search on, PostgreSQL allows you to create an index in which some columns are just “payload” and are not part of the search key. This is done by adding an `INCLUDE` clause listing the extra columns. For example, if you commonly run queries like\n\n```sql\nSELECT y FROM tab WHERE x = 'key';\n```\n\nthe traditional approach to speeding up such queries would be to create an index on `x` only. However, an index defined as\n\n```sql\nCREATE INDEX tab_x_y ON tab(x) INCLUDE (y);\n```\n\ncould handle these queries as index-only scans, because `y` can be obtained from the index without visiting the heap.\n\nBecause column `y` is not part of the index's search key, it does not have to be of a data type that the index can handle; it's merely stored in the index and is not interpreted by the index machinery. Also, if the index is a unique index, that is\n\n```sql\nCREATE UNIQUE INDEX tab_x_y ON tab(x) INCLUDE (y);\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L56-L65",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 56,
+      "end": 65,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "the uniqueness condition applies to just column `x`, not to the combination of `x` and `y`. (An `INCLUDE` clause can also be written in `UNIQUE` and `PRIMARY KEY` constraints, providing alternative syntax for setting up an index like this.)\n\nIt's wise to be conservative about adding non-key payload columns to an index, especially wide columns. If an index tuple exceeds the maximum size allowed for the index type, data insertion will fail. In any case, non-key columns duplicate data from the index's table and bloat the size of the index, thus potentially slowing searches. And remember that there is little point in including payload columns in an index unless the table changes slowly enough that an index-only scan is likely to not need to access the heap. If the heap tuple must be visited anyway, it costs nothing more to get the column's value from there. Other restrictions are that expressions are not currently supported as included columns, and that only B-tree, GiST and SP-GiST indexes currently support included columns.\n\nBefore PostgreSQL had the `INCLUDE` feature, people sometimes made covering indexes by writing the payload columns as ordinary index columns, that is writing\n\n```sql\nCREATE INDEX tab_x_y ON tab(x, y);\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L66-L75",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 66,
+      "end": 75,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "even though they had no intention of ever using `y` as part of a `WHERE` clause. This works fine as long as the extra columns are trailing columns; making them be leading columns is unwise for the reasons explained in [Section 11.3](https://www.postgresql.org/docs/17/indexes-multicolumn.html). However, this method doesn't support the case where you want the index to enforce uniqueness on the key column(s).\n\nSuffix truncation always removes non-key columns from upper B-Tree levels. As payload columns, they are never used to guide index scans. The truncation process also removes one or more trailing key column(s) when the remaining prefix of key column(s) happens to be sufficient to describe tuples on the lowest B-Tree level. In practice, covering indexes without an `INCLUDE` clause often avoid storing columns that are effectively payload in the upper levels. However, explicitly defining payload columns as non-key columns reliably keeps the tuples in upper levels small.\n\nIn principle, index-only scans can be used with expression indexes. For example, given an index on `f(x)` where `x` is a table column, it should be possible to execute\n\n```sql\nSELECT f(x) FROM tab WHERE f(x) < 1;\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L14-L31",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 14,
+      "end": 31,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "1. The index type must support index-only scans. B-tree indexes always do. GiST and SP-GiST indexes support index-only scans for some operator classes but not others. Other index types have no support. The underlying requirement is that the index must physically store, or else be able to reconstruct, the original data value for each index entry. As a counterexample, GIN indexes cannot support index-only scans because each index entry typically holds only part of the original data value.\n\n2. The query must reference only columns stored in the index. For example, given an index on columns `x` and `y` of a table that also has a column `z`, these queries could use index-only scans:\n\n   ```sql\n   SELECT x, y FROM tab WHERE x = 'key';\n   SELECT x FROM tab WHERE x = 'key' AND y < 42;\n   ```\n\n   but these queries could not:\n\n   ```sql\n   SELECT x, z FROM tab WHERE x = 'key';\n   SELECT x FROM tab WHERE x = 'key' AND z < 42;\n   ```\n\n   (Expression indexes and partial indexes complicate this rule, as discussed below.)\n"
+    }
+  ],
+  "context_chars": 7068,
+  "elapsed_s": 4.5075,
+  "llm_calls": 5,
+  "tool_calls": 5,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Какой тип индекса PostgreSQL может возвращать строки в порядке ORDER BY x и почему это полезно при LIMIT? Как включить в такой индекс столбец payload, который нужен в SELECT, но не должен входить в ключ?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.013,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.636,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "index-only scan INCLUDE column ORDER BY LIMIT"
+      },
+      "call_id": "chatcmpl-tool-bb70d34be1158b7b"
+    },
+    {
+      "t": 0.667,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-bb70d34be1158b7b",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-index-only-scans.md:L34-L55",
+        "indexes/indexes-index-only-scans.md:L56-L65",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-multicolumn.md:L34-L35",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 34,
+          "end": 35,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 0.8695
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L34-L55",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 34,
+          "end": 55,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8657
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L56-L65",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 56,
+          "end": 65,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.862
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L66-L75",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 66,
+          "end": 75,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8618
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L14-L31",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 14,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8606
+        }
+      ]
+    },
+    {
+      "t": 0.667,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "B-tree index returns rows in order ORDER BY"
+      },
+      "call_id": "chatcmpl-tool-a82453e62318654f"
+    },
+    {
+      "t": 0.692,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-a82453e62318654f",
+      "ids": [
+        "indexes/indexes-ordering.md:L6-L13",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-bitmap-scans.md:L14-L15",
+        "indexes/indexes-multicolumn.md:L34-L35"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-ordering.md:L6-L13",
+          "path": "indexes/indexes-ordering.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 0.8699
+        },
+        {
+          "id": "indexes/indexes-ordering.md:L14-L24",
+          "path": "indexes/indexes-ordering.md",
+          "start": 14,
+          "end": 24,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 0.8689
+        },
+        {
+          "id": "indexes/indexes-types.md:L16-L31",
+          "path": "indexes/indexes-types.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8584
+        },
+        {
+          "id": "indexes/indexes-bitmap-scans.md:L14-L15",
+          "path": "indexes/indexes-bitmap-scans.md",
+          "start": 14,
+          "end": 15,
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8318
+        },
+        {
+          "id": "indexes/indexes-multicolumn.md:L34-L35",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 34,
+          "end": 35,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 0.8283
+        }
+      ]
+    },
+    {
+      "t": 0.693,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.572,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-ordering.md",
+        "start": 1,
+        "end": 30
+      },
+      "call_id": "chatcmpl-tool-947530c1d7143c0d"
+    },
+    {
+      "t": 1.574,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-947530c1d7143c0d",
+      "ids": [
+        "indexes/indexes-ordering.md:L6-L13",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-ordering.md:L25-L27"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.574,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.199,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-index-only-scans.md",
+        "start": 1,
+        "end": 13
+      },
+      "call_id": "chatcmpl-tool-8f0a31a58f7359da"
+    },
+    {
+      "t": 2.201,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-8f0a31a58f7359da",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L6-L13"
+      ],
+      "error": null
+    },
+    {
+      "t": 2.201,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 2.775,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-index-only-scans.md",
+        "start": 34,
+        "end": 55
+      },
+      "call_id": "chatcmpl-tool-ae913dacce0a0ea1"
+    },
+    {
+      "t": 2.776,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-ae913dacce0a0ea1",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L34-L55"
+      ],
+      "error": null
+    },
+    {
+      "t": 2.777,
+      "step": "agent_stop",
+      "reason": "round_limit",
+      "found_ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-index-only-scans.md:L34-L55",
+        "indexes/indexes-index-only-scans.md:L56-L65",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-index-only-scans.md:L14-L31",
+        "indexes/indexes-ordering.md:L6-L13",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-bitmap-scans.md:L14-L15",
+        "indexes/indexes-ordering.md:L25-L27",
+        "indexes/indexes-index-only-scans.md:L6-L13"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 2.777,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-index-only-scans.md:L34-L55",
+        "indexes/indexes-index-only-scans.md:L56-L65",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "chars": 7068,
+      "budget": 8000
+    },
+    {
+      "t": 2.777,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.507,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-index-only-scans.md:L34-L55",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 34,
+      "end": 55,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "In short, while an index-only scan is possible given the two fundamental requirements, it will be a win only if a significant fraction of the table's heap pages have their all-visible map bits set. But tables in which a large fraction of the rows are unchanging are common enough to make this type of scan very useful in practice.\n\nTo make effective use of the index-only scan feature, you might choose to create a covering index, which is an index specifically designed to include the columns needed by a particular type of query that you run frequently. Since queries typically need to retrieve more columns than just the ones they search on, PostgreSQL allows you to create an index in which some columns are just “payload” and are not part of the search key. This is done by adding an `INCLUDE` clause listing the extra columns. For example, if you commonly run queries like\n\n```sql\nSELECT y FROM tab WHERE x = 'key';\n```\n\nthe traditional approach to speeding up such queries would be to create an index on `x` only. However, an index defined as\n\n```sql\nCREATE INDEX tab_x_y ON tab(x) INCLUDE (y);\n```\n\ncould handle these queries as index-only scans, because `y` can be obtained from the index without visiting the heap.\n\nBecause column `y` is not part of the index's search key, it does not have to be of a data type that the index can handle; it's merely stored in the index and is not interpreted by the index machinery. Also, if the index is a unique index, that is\n\n```sql\nCREATE UNIQUE INDEX tab_x_y ON tab(x) INCLUDE (y);\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L14-L31",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 14,
+      "end": 31,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "1. The index type must support index-only scans. B-tree indexes always do. GiST and SP-GiST indexes support index-only scans for some operator classes but not others. Other index types have no support. The underlying requirement is that the index must physically store, or else be able to reconstruct, the original data value for each index entry. As a counterexample, GIN indexes cannot support index-only scans because each index entry typically holds only part of the original data value.\n\n2. The query must reference only columns stored in the index. For example, given an index on columns `x` and `y` of a table that also has a column `z`, these queries could use index-only scans:\n\n   ```sql\n   SELECT x, y FROM tab WHERE x = 'key';\n   SELECT x FROM tab WHERE x = 'key' AND y < 42;\n   ```\n\n   but these queries could not:\n\n   ```sql\n   SELECT x, z FROM tab WHERE x = 'key';\n   SELECT x FROM tab WHERE x = 'key' AND z < 42;\n   ```\n\n   (Expression indexes and partial indexes complicate this rule, as discussed below.)\n"
+    }
+  ],
+  "id": "q02",
+  "type": "multi_source",
+  "reference_facts": [
+    "B-tree — единственный тип индекса PostgreSQL, который может выдавать строки в отсортированном порядке.",
+    "Индекс с подходящим порядком позволяет сразу получить первые n строк. Отдельная сортировка должна обработать весь входной набор, чтобы их определить.",
+    "Столбец payload можно добавить как неключевой столбец через INCLUDE (payload), чтобы он был доступен для Index Only Scan."
+  ],
+  "reference_locations": [
+    [
+      "indexes/indexes-ordering.md",
+      10
+    ],
+    [
+      "indexes/indexes-ordering.md",
+      12
+    ],
+    [
+      "indexes/indexes-index-only-scans.md",
+      36
+    ]
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-ordering.md",
+      "start": 10,
+      "end": 10,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+      "excerpt": "only B-tree can produce sorted output",
+      "text": "In addition to simply finding the rows to be returned by a query, an index may be able to deliver them in a specific sorted order. This allows a query's `ORDER BY` specification to be honored without a separate sorting step. Of the index types currently supported by PostgreSQL, only B-tree can produce sorted output — the other index types return matching rows in an unspecified, implementation-dependent order."
+    },
+    {
+      "path": "indexes/indexes-ordering.md",
+      "start": 12,
+      "end": 12,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+      "excerpt": "an explicit sort will have to process all the data",
+      "text": "The planner will consider satisfying an `ORDER BY` specification either by scanning an available index that matches the specification, or by scanning the table in physical order and doing an explicit sort. For a query that requires scanning a large fraction of the table, an explicit sort is likely to be faster than using an index because it requires less disk I/O due to following a sequential access pattern. Indexes are more useful when only a few rows need be fetched. An important special case is `ORDER BY` in combination with `LIMIT` `n`: an explicit sort will have to process all the data to identify the first `n` rows, but if there is an index matching the `ORDER BY`, the first `n` rows can be retrieved directly, without scanning the remainder at all."
+    },
+    {
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 36,
+      "end": 36,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+      "excerpt": "This is done by adding an `INCLUDE` clause",
+      "text": "To make effective use of the index-only scan feature, you might choose to create a covering index, which is an index specifically designed to include the columns needed by a particular type of query that you run frequently. Since queries typically need to retrieve more columns than just the ones they search on, PostgreSQL allows you to create an index in which some columns are just “payload” and are not part of the search key. This is done by adding an `INCLUDE` clause listing the extra columns. For example, if you commonly run queries like"
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "partial",
+    "status_matches_reference_context": false,
+    "evidence_total": 3,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 2,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

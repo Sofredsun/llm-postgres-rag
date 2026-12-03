@@ -1,0 +1,478 @@
+{
+  "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?",
+  "answer": {
+    "answer": "Предоставленные фрагменты документации не содержат информации о конкретном выполнении запроса на университетском сервере, структуре таблицы orders, существующих индексах или плане выполнения (plan node) для данного запроса. Документация описывает общие принципы использования частичных индексов и команды EXPLAIN, но не предоставляет данных о фактическом выборе узла сканирования для указанного конкретного случая.",
+    "source_ids": [],
+    "status": "insufficient_context"
+  },
+  "raw": "{\n  \"answer\": \"Предоставленные фрагменты документации не содержат информации о конкретном выполнении запроса на университетском сервере, структуре таблицы orders, существующих индексах или плане выполнения (plan node) для данного запроса. Документация описывает общие принципы использования частичных индексов и команды EXPLAIN, но не предоставляет данных о фактическом выборе узла сканирования для указанного конкретного случая.\",\n  \"source_ids\": [],\n  \"status\": \"insufficient_context\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-partial.md:L58-L86",
+      "path": "indexes/indexes-partial.md",
+      "start": 58,
+      "end": 86,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "If you have a table that contains both billed and unbilled orders, where the unbilled orders take up a small fraction of the total table and yet those are the most-accessed rows, you can improve performance by creating an index on just the unbilled rows. The command to create the index would look like this:\n\n```sql\nCREATE INDEX orders_unbilled_index ON orders (order_nr)\n    WHERE billed is not true;\n```\n\nA possible query to use this index would be:\n\n```sql\nSELECT * FROM orders WHERE billed is not true AND order_nr < 10000;\n```\n\nHowever, the index can also be used in queries that do not involve `order_nr` at all, e.g.:\n\n```sql\nSELECT * FROM orders WHERE billed is not true AND amount > 5000.00;\n```\n\nThis is not as efficient as a partial index on the `amount` column would be, since the system has to scan the entire index. Yet, if there are relatively few unbilled orders, using this partial index just to find the unbilled orders could be a win.\n\nNote that this query cannot use this index:\n\n```sql\nSELECT * FROM orders WHERE order_nr = 3501;\n```\n\nThe order 3501 might be among the billed or unbilled orders.\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L6-L13",
+      "path": "indexes/indexes-examine.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-EXAMINE\"></a>\n\n# 11.12. Examining Index Usage\n\nAlthough indexes in PostgreSQL do not need maintenance or tuning, it is still important to check which indexes are actually used by the real-life query workload. Examining index usage for an individual query is done with the [EXPLAIN](https://www.postgresql.org/docs/17/sql-explain.html) command; its application for this purpose is illustrated in [Section 14.1](https://www.postgresql.org/docs/17/using-explain.html). It is also possible to gather overall statistics about index usage in a running server, as described in [Section 27.2](https://www.postgresql.org/docs/17/monitoring-stats.html).\n\nIt is difficult to formulate a general procedure for determining which indexes to create. There are a number of typical cases that have been shown in the examples throughout the previous sections. A good deal of experimentation is often necessary. The rest of this section gives some tips for that:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L503-L506",
+      "path": "query-plans/using-explain.md",
+      "start": 503,
+      "end": 506,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "As seen in this example, when the query is an `INSERT`, `UPDATE`, `DELETE`, or `MERGE` command, the actual work of applying the table changes is done by a top-level Insert, Update, Delete, or Merge plan node. The plan nodes underneath this node perform the work of locating the old rows and/or computing the new data. So above, we see the same sort of bitmap table scan we've seen already, and its output is fed to an Update node that stores the updated rows. It's worth noting that although the data-modifying node can take a considerable amount of run time (here, it's consuming the lion's share of the time), the planner does not currently add anything to the cost estimates to account for that work. That's because the work to be done is the same for every correct query plan, so it doesn't affect planning decisions.\n\nWhen an `UPDATE`, `DELETE`, or `MERGE` command affects a partitioned table or inheritance hierarchy, the output might look like this:\n"
+    },
+    {
+      "id": "indexes/indexes-partial.md:L28-L57",
+      "path": "indexes/indexes-partial.md",
+      "start": 28,
+      "end": 57,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "To create a partial index that suits our example, use a command such as this:\n\n```sql\nCREATE INDEX access_log_client_ip_ix ON access_log (client_ip)\nWHERE NOT (client_ip > inet '192.168.100.0' AND\n           client_ip < inet '192.168.100.255');\n```\n\nA typical query that can use this index would be:\n\n```sql\nSELECT *\nFROM access_log\nWHERE url = '/index.html' AND client_ip = inet '212.78.10.32';\n```\n\nHere the query's IP address is covered by the partial index. The following query cannot use the partial index, as it uses an IP address that is excluded from the index:\n\n```sql\nSELECT *\nFROM access_log\nWHERE url = '/index.html' AND client_ip = inet '192.168.100.23';\n```\n\nObserve that this kind of partial index requires that the common values be predetermined, so such partial indexes are best used for data distributions that do not change. Such indexes can be recreated occasionally to adjust for new data distributions, but this adds maintenance effort.\n\nAnother possible use for a partial index is to exclude values from the index that the typical query workload is not interested in; this is shown in [Example 11.2](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX2). This results in the same advantages as listed above, but it prevents the “uninteresting” values from being accessed via that index, even if an index scan might be profitable in that case. Obviously, setting up partial indexes for this kind of scenario will require a lot of care and experimentation.\n\nExample 11.2. Setting up a Partial Index to Exclude Uninteresting Values\n"
+    },
+    {
+      "id": "indexes/indexes-partial.md:L6-L27",
+      "path": "indexes/indexes-partial.md",
+      "start": 6,
+      "end": 27,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-PARTIAL\"></a>\n\n# 11.8. Partial Indexes\n\nA partial index is an index built over a subset of a table; the subset is defined by a conditional expression (called the predicate of the partial index). The index contains entries only for those table rows that satisfy the predicate. Partial indexes are a specialized feature, but there are several situations in which they are useful.\n\nOne major reason for using a partial index is to avoid indexing common values. Since a query searching for a common value (one that accounts for more than a few percent of all the table rows) will not use the index anyway, there is no point in keeping those rows in the index at all. This reduces the size of the index, which will speed up those queries that do use the index. It will also speed up many table update operations because the index does not need to be updated in all cases. [Example 11.1](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX1) shows a possible application of this idea.\n\nExample 11.1. Setting up a Partial Index to Exclude Common Values\n\nSuppose you are storing web server access logs in a database. Most accesses originate from the IP address range of your organization but some are from elsewhere (say, employees on dial-up connections). If your searches by IP are primarily for outside accesses, you probably do not need to index the IP range that corresponds to your organization's subnet.\n\nAssume a table like this:\n\n```sql\nCREATE TABLE access_log (\n    url varchar,\n    client_ip inet,\n    ...\n);\n```\n"
+    }
+  ],
+  "context_chars": 6843,
+  "elapsed_s": 4.2856,
+  "llm_calls": 5,
+  "tool_calls": 8,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.011,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.694,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_fulltext",
+      "args": {
+        "query": "university server orders customer_id status new EXPLAIN"
+      },
+      "call_id": "chatcmpl-tool-ac3bb49f14fb0ac9"
+    },
+    {
+      "t": 0.694,
+      "step": "tool_result",
+      "name": "search_fulltext",
+      "call_id": "chatcmpl-tool-ac3bb49f14fb0ac9",
+      "ids": [
+        "indexes/indexes-partial.md:L58-L86",
+        "indexes/indexes-examine.md:L6-L13",
+        "query-plans/using-explain.md:L503-L506",
+        "indexes/indexes-partial.md:L28-L57",
+        "indexes/indexes-partial.md:L6-L27"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-partial.md:L58-L86",
+          "path": "indexes/indexes-partial.md",
+          "start": 58,
+          "end": 86,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 7.4451
+        },
+        {
+          "id": "indexes/indexes-examine.md:L6-L13",
+          "path": "indexes/indexes-examine.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 4.2638
+        },
+        {
+          "id": "query-plans/using-explain.md:L503-L506",
+          "path": "query-plans/using-explain.md",
+          "start": 503,
+          "end": 506,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 3.9268
+        },
+        {
+          "id": "indexes/indexes-partial.md:L28-L57",
+          "path": "indexes/indexes-partial.md",
+          "start": 28,
+          "end": 57,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 3.0252
+        },
+        {
+          "id": "indexes/indexes-partial.md:L6-L27",
+          "path": "indexes/indexes-partial.md",
+          "start": 6,
+          "end": 27,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 2.9721
+        }
+      ]
+    },
+    {
+      "t": 0.695,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "scan node chosen for OR condition orders customer_id status"
+      },
+      "call_id": "chatcmpl-tool-9c5f87429217db88"
+    },
+    {
+      "t": 0.726,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-9c5f87429217db88",
+      "ids": [
+        "query-plans/using-explain.md:L405-L424",
+        "query-plans/using-explain.md:L507-L528",
+        "query-plans/using-explain.md:L541-L558",
+        "query-plans/using-explain.md:L204-L207",
+        "indexes/indexes-bitmap-scans.md:L6-L13"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L405-L424",
+          "path": "query-plans/using-explain.md",
+          "start": 405,
+          "end": 424,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8344
+        },
+        {
+          "id": "query-plans/using-explain.md:L507-L528",
+          "path": "query-plans/using-explain.md",
+          "start": 507,
+          "end": 528,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8302
+        },
+        {
+          "id": "query-plans/using-explain.md:L541-L558",
+          "path": "query-plans/using-explain.md",
+          "start": 541,
+          "end": 558,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-CAVEATS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8257
+        },
+        {
+          "id": "query-plans/using-explain.md:L204-L207",
+          "path": "query-plans/using-explain.md",
+          "start": 204,
+          "end": 207,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8256
+        },
+        {
+          "id": "indexes/indexes-bitmap-scans.md:L6-L13",
+          "path": "indexes/indexes-bitmap-scans.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8255
+        }
+      ]
+    },
+    {
+      "t": 0.726,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.677,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "university"
+      },
+      "call_id": "chatcmpl-tool-9b9a3e7a81c12e59"
+    },
+    {
+      "t": 1.68,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-9b9a3e7a81c12e59",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 1.68,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "customer_id"
+      },
+      "call_id": "chatcmpl-tool-8b0b01bad9feeab8"
+    },
+    {
+      "t": 1.681,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-8b0b01bad9feeab8",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 1.681,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.291,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "orders"
+      },
+      "call_id": "chatcmpl-tool-97df551024b607ed"
+    },
+    {
+      "t": 2.294,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-97df551024b607ed",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L32-L33",
+        "indexes/indexes-partial.md:L58-L86"
+      ],
+      "error": null,
+      "matches": [
+        {
+          "path": "indexes/indexes-index-only-scans.md",
+          "line": 32,
+          "ids": [
+            "indexes/indexes-index-only-scans.md:L32-L33"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 58,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 61,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 68,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 74,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        }
+      ]
+    },
+    {
+      "t": 2.294,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "status = 'new'"
+      },
+      "call_id": "chatcmpl-tool-be46846a18462843"
+    },
+    {
+      "t": 2.295,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-be46846a18462843",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 2.295,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 3.043,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "server",
+        "limit": 5
+      },
+      "call_id": "chatcmpl-tool-a43f81ac7306eec8"
+    },
+    {
+      "t": 3.046,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-a43f81ac7306eec8",
+      "ids": [
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-partial.md:L6-L27"
+      ],
+      "error": null,
+      "matches": [
+        {
+          "path": "indexes/indexes-examine.md",
+          "line": 10,
+          "ids": [
+            "indexes/indexes-examine.md:L6-L13"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 16,
+          "ids": [
+            "indexes/indexes-partial.md:L6-L27"
+          ]
+        }
+      ]
+    },
+    {
+      "t": 3.046,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "last execution"
+      },
+      "call_id": "chatcmpl-tool-bbcfe9d58c795072"
+    },
+    {
+      "t": 3.047,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-bbcfe9d58c795072",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 3.047,
+      "step": "agent_stop",
+      "reason": "tool_limit",
+      "found_ids": [
+        "indexes/indexes-partial.md:L58-L86",
+        "indexes/indexes-examine.md:L6-L13",
+        "query-plans/using-explain.md:L503-L506",
+        "indexes/indexes-partial.md:L28-L57",
+        "indexes/indexes-partial.md:L6-L27",
+        "query-plans/using-explain.md:L405-L424",
+        "query-plans/using-explain.md:L507-L528",
+        "query-plans/using-explain.md:L541-L558",
+        "query-plans/using-explain.md:L204-L207",
+        "indexes/indexes-bitmap-scans.md:L6-L13",
+        "indexes/indexes-index-only-scans.md:L32-L33"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 3.047,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-partial.md:L58-L86",
+        "indexes/indexes-examine.md:L6-L13",
+        "query-plans/using-explain.md:L503-L506",
+        "indexes/indexes-partial.md:L28-L57",
+        "indexes/indexes-partial.md:L6-L27"
+      ],
+      "chars": 6843,
+      "budget": 8000
+    },
+    {
+      "t": 3.047,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.285,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [],
+  "id": "q03",
+  "type": "unanswerable",
+  "reference_facts": [],
+  "reference_locations": [],
+  "reference_passages": [],
+  "missing_data": "Нужен фактический план последнего выполнения этого запроса на университетском сервере с именем узла сканирования.",
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "insufficient_context",
+    "expected_status": "insufficient_context",
+    "status_correct": true,
+    "reference_context_status": "insufficient_context",
+    "status_matches_reference_context": true,
+    "evidence_total": 0,
+    "evidence_in_context": 0,
+    "evidence_cited": 0,
+    "citations": 0,
+    "relevant_citations": 0,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

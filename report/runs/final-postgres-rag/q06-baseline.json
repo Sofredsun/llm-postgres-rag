@@ -1,0 +1,226 @@
+{
+  "question": "В индексе есть только строки с x < 2. Запрос ищет строки с x < $1, а число станет известно лишь после построения плана. Почему планировщик не может рассчитывать на этот индекс?",
+  "answer": {
+    "answer": "Планировщик не может использовать частичный индекс, потому что проверка соответствия условия запроса предикату индекса происходит на этапе планирования, а не во время выполнения. Поскольку значение параметра $1 неизвестно на этапе планирования, система не может гарантировать, что условие \"x < $1\" математически подразумевает предикат индекса \"x < 2\" для всех возможных значений параметра. PostgreSQL не использует сложного теоретического анализатора для проверки эквивалентности выражений, поэтому параметризованные условия не работают с частичными индексами.",
+    "source_ids": [
+      "indexes/indexes-partial.md:L87-L88"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Планировщик не может использовать частичный индекс, потому что проверка соответствия условия запроса предикату индекса происходит на этапе планирования, а не во время выполнения. Поскольку значение параметра $1 неизвестно на этапе планирования, система не может гарантировать, что условие \\\"x < $1\\\" математически подразумевает предикат индекса \\\"x < 2\\\" для всех возможных значений параметра. PostgreSQL не использует сложного теоретического анализатора для проверки эквивалентности выражений, поэтому параметризованные условия не работают с частичными индексами.\",\n  \"source_ids\": [\n    \"indexes/indexes-partial.md:L87-L88\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-partial.md:L87-L88",
+      "path": "indexes/indexes-partial.md",
+      "start": 87,
+      "end": 88,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "[Example 11.2](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX2) also illustrates that the indexed column and the column used in the predicate do not need to match. PostgreSQL supports partial indexes with arbitrary predicates, so long as only columns of the table being indexed are involved. However, keep in mind that the predicate must match the conditions used in the queries that are supposed to benefit from the index. To be precise, a partial index can be used in a query only if the system can recognize that the `WHERE` condition of the query mathematically implies the predicate of the index. PostgreSQL does not have a sophisticated theorem prover that can recognize mathematically equivalent expressions that are written in different forms. (Not only is such a general theorem prover extremely difficult to create, it would probably be too slow to be of any real use.) The system can recognize simple inequality implications, for example “x < 1” implies “x < 2”; otherwise the predicate condition must exactly match part of the query's `WHERE` condition or the index will not be recognized as usable. Matching takes place at query planning time, not at run time. As a result, parameterized query clauses do not work with a partial index. For example a prepared query with a parameter might specify “x < ?” which will never imply “x < 2” for all possible values of the parameter.\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L26-L28",
+      "path": "indexes/indexes-examine.md",
+      "start": 26,
+      "end": 28,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- If it turns out that the cost estimates are wrong, there are, again, two possibilities. The total cost is computed from the per-row costs of each plan node times the selectivity estimate of the plan node. The costs estimated for the plan nodes can be adjusted via run-time parameters (described in [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). An inaccurate selectivity estimate is due to insufficient statistics. It might be possible to improve this by tuning the statistics-gathering parameters (see [ALTER TABLE](https://www.postgresql.org/docs/17/sql-altertable.html)).\n\n  If you do not succeed in adjusting the costs to be more appropriate, then you might have to resort to forcing index usage explicitly. You might also want to contact the PostgreSQL developers to examine the issue."
+    },
+    {
+      "id": "query-plans/using-explain.md:L98-L122",
+      "path": "query-plans/using-explain.md",
+      "start": 98,
+      "end": 122,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND stringu1 = 'xxx';\n\n                                  QUERY PLAN\n-------------------------------------------------------------------​-----------\n Bitmap Heap Scan on tenk1  (cost=5.04..225.20 rows=1 width=244)\n   Recheck Cond: (unique1 < 100)\n   Filter: (stringu1 = 'xxx'::name)\n   ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n         Index Cond: (unique1 < 100)\n```\n\nThe added condition `stringu1 = 'xxx'` reduces the output row count estimate, but not the cost because we still have to visit the same set of rows. That's because the `stringu1` clause cannot be applied as an index condition, since this index is only on the `unique1` column. Instead it is applied as a filter on the rows retrieved using the index. Thus the cost has actually gone up slightly to reflect this extra checking.\n\nIn some cases the planner will prefer a “simple” index scan plan:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 = 42;\n\n                                 QUERY PLAN\n-------------------------------------------------------------------​----------\n Index Scan using tenk1_unique1 on tenk1  (cost=0.29..8.30 rows=1 width=244)\n   Index Cond: (unique1 = 42)\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L76-L96",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 76,
+      "end": 96,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "as an index-only scan; and this is very attractive if `f()` is an expensive-to-compute function. However, PostgreSQL's planner is currently not very smart about such cases. It considers a query to be potentially executable by index-only scan only when all columns needed by the query are available from the index. In this example, `x` is not needed except in the context `f(x)`, but the planner does not notice that and concludes that an index-only scan is not possible. If an index-only scan seems sufficiently worthwhile, this can be worked around by adding `x` as an included column, for example\n\n```sql\nCREATE INDEX tab_f_x ON tab (f(x)) INCLUDE (x);\n```\n\nAn additional caveat, if the goal is to avoid recalculating `f(x)`, is that the planner won't necessarily match uses of `f(x)` that aren't in indexable `WHERE` clauses to the index column. It will usually get this right in simple queries such as shown above, but not in queries that involve joins. These deficiencies may be remedied in future versions of PostgreSQL.\n\nPartial indexes also have interesting interactions with index-only scans. Consider the partial index shown in [Example 11.3](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX3):\n\n```sql\nCREATE UNIQUE INDEX tests_success_constraint ON tests (subject, target)\n    WHERE success;\n```\n\nIn principle, we could do an index-only scan on this index to satisfy a query like\n\n```sql\nSELECT target FROM tests WHERE subject = 'some-subject' AND success;\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    }
+  ],
+  "context_chars": 7102,
+  "elapsed_s": 1.661,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "В индексе есть только строки с x < 2. Запрос ищет строки с x < $1, а число станет известно лишь после построения плана. Почему планировщик не может рассчитывать на этот индекс?"
+    },
+    {
+      "t": 0.053,
+      "step": "retrieval",
+      "k": 5,
+      "method": "weighted_rrf",
+      "vector_ids": [
+        "indexes/indexes-examine.md:L26-L28",
+        "query-plans/using-explain.md:L98-L122",
+        "indexes/indexes-index-only-scans.md:L76-L96",
+        "query-plans/using-explain.md:L155-L183",
+        "indexes/indexes-partial.md:L87-L88"
+      ],
+      "bm25_ids": [
+        "indexes/indexes-index-only-scans.md:L14-L31",
+        "indexes/indexes-partial.md:L87-L88",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-ordering.md:L25-L27",
+        "indexes/indexes-bitmap-scans.md:L6-L13"
+      ],
+      "hits": [
+        {
+          "id": "indexes/indexes-partial.md:L87-L88",
+          "path": "indexes/indexes-partial.md",
+          "start": 87,
+          "end": 88,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.04689826302729529
+        },
+        {
+          "id": "indexes/indexes-examine.md:L26-L28",
+          "path": "indexes/indexes-examine.md",
+          "start": 26,
+          "end": 28,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.03278688524590164
+        },
+        {
+          "id": "query-plans/using-explain.md:L98-L122",
+          "path": "query-plans/using-explain.md",
+          "start": 98,
+          "end": 122,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.03225806451612903
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L76-L96",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 76,
+          "end": 96,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.031746031746031744
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.03125
+        }
+      ]
+    },
+    {
+      "t": 0.053,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-partial.md:L87-L88",
+        "indexes/indexes-examine.md:L26-L28",
+        "query-plans/using-explain.md:L98-L122",
+        "indexes/indexes-index-only-scans.md:L76-L96",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "chars": 7102,
+      "budget": 8000
+    },
+    {
+      "t": 0.053,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.661,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-partial.md:L87-L88",
+      "path": "indexes/indexes-partial.md",
+      "start": 87,
+      "end": 88,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "[Example 11.2](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX2) also illustrates that the indexed column and the column used in the predicate do not need to match. PostgreSQL supports partial indexes with arbitrary predicates, so long as only columns of the table being indexed are involved. However, keep in mind that the predicate must match the conditions used in the queries that are supposed to benefit from the index. To be precise, a partial index can be used in a query only if the system can recognize that the `WHERE` condition of the query mathematically implies the predicate of the index. PostgreSQL does not have a sophisticated theorem prover that can recognize mathematically equivalent expressions that are written in different forms. (Not only is such a general theorem prover extremely difficult to create, it would probably be too slow to be of any real use.) The system can recognize simple inequality implications, for example “x < 1” implies “x < 2”; otherwise the predicate condition must exactly match part of the query's `WHERE` condition or the index will not be recognized as usable. Matching takes place at query planning time, not at run time. As a result, parameterized query clauses do not work with a partial index. For example a prepared query with a parameter might specify “x < ?” which will never imply “x < 2” for all possible values of the parameter.\n"
+    }
+  ],
+  "id": "q06",
+  "type": "paraphrased",
+  "reference_facts": [
+    "На этапе планирования PostgreSQL должен установить, что из условия WHERE следует предикат индекса.",
+    "При неизвестном значении параметра нельзя гарантировать, что из x < $1 следует x < 2 для всех возможных значений $1."
+  ],
+  "reference_locations": [
+    [
+      "indexes/indexes-partial.md",
+      87
+    ],
+    [
+      "indexes/indexes-partial.md",
+      87
+    ]
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-partial.md",
+      "start": 87,
+      "end": 87,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html",
+      "excerpt": "mathematically implies the predicate of the index",
+      "text": "[Example 11.2](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX2) also illustrates that the indexed column and the column used in the predicate do not need to match. PostgreSQL supports partial indexes with arbitrary predicates, so long as only columns of the table being indexed are involved. However, keep in mind that the predicate must match the conditions used in the queries that are supposed to benefit from the index. To be precise, a partial index can be used in a query only if the system can recognize that the `WHERE` condition of the query mathematically implies the predicate of the index. PostgreSQL does not have a sophisticated theorem prover that can recognize mathematically equivalent expressions that are written in different forms. (Not only is such a general theorem prover extremely difficult to create, it would probably be too slow to be of any real use.) The system can recognize simple inequality implications, for example “x < 1” implies “x < 2”; otherwise the predicate condition must exactly match part of the query's `WHERE` condition or the index will not be recognized as usable. Matching takes place at query planning time, not at run time. As a result, parameterized query clauses do not work with a partial index. For example a prepared query with a parameter might specify “x < ?” which will never imply “x < 2” for all possible values of the parameter."
+    },
+    {
+      "path": "indexes/indexes-partial.md",
+      "start": 87,
+      "end": 87,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html",
+      "excerpt": "for all possible values of the parameter",
+      "text": "[Example 11.2](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX2) also illustrates that the indexed column and the column used in the predicate do not need to match. PostgreSQL supports partial indexes with arbitrary predicates, so long as only columns of the table being indexed are involved. However, keep in mind that the predicate must match the conditions used in the queries that are supposed to benefit from the index. To be precise, a partial index can be used in a query only if the system can recognize that the `WHERE` condition of the query mathematically implies the predicate of the index. PostgreSQL does not have a sophisticated theorem prover that can recognize mathematically equivalent expressions that are written in different forms. (Not only is such a general theorem prover extremely difficult to create, it would probably be too slow to be of any real use.) The system can recognize simple inequality implications, for example “x < 1” implies “x < 2”; otherwise the predicate condition must exactly match part of the query's `WHERE` condition or the index will not be recognized as usable. Matching takes place at query planning time, not at run time. As a result, parameterized query clauses do not work with a partial index. For example a prepared query with a parameter might specify “x < ?” which will never imply “x < 2” for all possible values of the parameter."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 1,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 1,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

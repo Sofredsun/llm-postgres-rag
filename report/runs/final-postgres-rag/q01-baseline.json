@@ -1,0 +1,226 @@
+{
+  "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+  "answer": {
+    "answer": "Условия, ограничивающие диапазон сканирования многоколоночного B-tree индекса по (a, b, c) для запроса WHERE a = 5 AND b >= 42 AND c < 77, это равенство по ведущему столбцу (a = 5) и неравенство по первому столбцу без условия равенства (b >= 42). Индекс сканируется от первой записи с a = 5 и b = 42 до последней записи с a = 5. Условие c < 77 не ограничивает диапазон сканирования индекса, а проверяется внутри индекса, что позволяет избежать обращения к таблице, но не уменьшает количество просканированных записей индекса.",
+    "source_ids": [
+      "indexes/indexes-multicolumn.md:L34-L35"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Условия, ограничивающие диапазон сканирования многоколоночного B-tree индекса по (a, b, c) для запроса WHERE a = 5 AND b >= 42 AND c < 77, это равенство по ведущему столбцу (a = 5) и неравенство по первому столбцу без условия равенства (b >= 42). Индекс сканируется от первой записи с a = 5 и b = 42 до последней записи с a = 5. Условие c < 77 не ограничивает диапазон сканирования индекса, а проверяется внутри индекса, что позволяет избежать обращения к таблице, но не уменьшает количество просканированных записей индекса.\",\n  \"source_ids\": [\n    \"indexes/indexes-multicolumn.md:L34-L35\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-multicolumn.md:L34-L35",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 35,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index.\n"
+    },
+    {
+      "id": "indexes/indexes-types.md:L16-L31",
+      "path": "indexes/indexes-types.md",
+      "start": 16,
+      "end": 31,
+      "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-TYPES-BTREE\"></a>\n\n## 11.2.1. B-Tree\n\nB-trees can handle equality and range queries on data that can be sorted into some ordering. In particular, the PostgreSQL query planner will consider using a B-tree index whenever an indexed column is involved in a comparison using one of these operators:\n\n```text\n<   <=   =   >=   >\n```\n\nConstructs equivalent to combinations of these operators, such as `BETWEEN` and `IN`, can also be implemented with a B-tree index search. Also, an `IS NULL` or `IS NOT NULL` condition on an index column can be used with a B-tree index.\n\nThe optimizer can also use a B-tree index for queries involving the pattern matching operators `LIKE` and `~` if the pattern is a constant and is anchored to the beginning of the string — for example, `col LIKE 'foo%'` or `col ~ '^foo'`, but not `col LIKE '%bar'`. However, if your database does not use the C locale you will need to create the index with a special operator class to support indexing of pattern-matching queries; see [Section 11.10](https://www.postgresql.org/docs/17/indexes-opclass.html) below. It is also possible to use B-tree indexes for `ILIKE` and `~*`, but only if the pattern starts with non-alphabetic characters, i.e., characters that are not affected by upper/lower case conversion.\n\nB-tree indexes can also be used to retrieve data in sorted order. This is not always faster than a simple scan and sort, but it is often helpful.\n"
+    },
+    {
+      "id": "indexes/indexes-bitmap-scans.md:L6-L13",
+      "path": "indexes/indexes-bitmap-scans.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-BITMAP-SCANS\"></a>\n\n# 11.5. Combining Multiple Indexes\n\nA single index scan can only use query clauses that use the index's columns with operators of its operator class and are joined with `AND`. For example, given an index on `(a, b)` a query condition like `WHERE a = 5 AND b = 6` could use the index, but a query like `WHERE a = 5 OR b = 6` could not directly use the index.\n\nFortunately, PostgreSQL has the ability to combine multiple indexes (including multiple uses of the same index) to handle cases that cannot be implemented by single index scans. The system can form `AND` and `OR` conditions across several index scans. For example, a query like `WHERE x = 42 OR x = 47 OR x = 53 OR x = 99` could be broken down into four separate scans of an index on `x`, each scan using one of the query clauses. The results of these scans are then ORed together to produce the result. Another example is that if we have separate indexes on `x` and `y`, one possible implementation of a query like `WHERE x = 5 AND y = 6` is to use each index with the appropriate query clause and then AND together the index results to identify the result rows.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    },
+    {
+      "id": "indexes/indexes-unique.md:L6-L21",
+      "path": "indexes/indexes-unique.md",
+      "start": 6,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-UNIQUE\"></a>\n\n# 11.6. Unique Indexes\n\nIndexes can also be used to enforce uniqueness of a column's value, or the uniqueness of the combined values of more than one column.\n\n```text\nCREATE UNIQUE INDEX name ON table (column [, ...]) [ NULLS [ NOT ] DISTINCT ];\n```\n\nCurrently, only B-tree indexes can be declared unique.\n\nWhen an index is declared unique, multiple table rows with equal indexed values are not allowed. By default, null values in a unique column are not considered equal, allowing multiple nulls in the column. The `NULLS NOT DISTINCT` option modifies this and causes the index to treat nulls as equal. A multicolumn unique index will only reject cases where all indexed columns are equal in multiple rows.\n\nPostgreSQL automatically creates a unique index when a unique constraint or primary key is defined for a table. The index covers the columns that make up the primary key or unique constraint (a multicolumn index, if appropriate), and is the mechanism that enforces the constraint.\n"
+    }
+  ],
+  "context_chars": 6855,
+  "elapsed_s": 1.8485,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?"
+    },
+    {
+      "t": 0.038,
+      "step": "retrieval",
+      "k": 5,
+      "method": "weighted_rrf",
+      "vector_ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-bitmap-scans.md:L6-L13",
+        "query-plans/using-explain.md:L155-L183",
+        "indexes/indexes-unique.md:L6-L21"
+      ],
+      "bm25_ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-opclass.md:L20-L29",
+        "indexes/indexes-bitmap-scans.md:L6-L13",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "hits": [
+        {
+          "id": "indexes/indexes-multicolumn.md:L34-L35",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 34,
+          "end": 35,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 0.04918032786885246
+        },
+        {
+          "id": "indexes/indexes-types.md:L16-L31",
+          "path": "indexes/indexes-types.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+          "source_type": "postgresql_documentation",
+          "score": 0.04838709677419355
+        },
+        {
+          "id": "indexes/indexes-bitmap-scans.md:L6-L13",
+          "path": "indexes/indexes-bitmap-scans.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.047371031746031744
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.03125
+        },
+        {
+          "id": "indexes/indexes-unique.md:L6-L21",
+          "path": "indexes/indexes-unique.md",
+          "start": 6,
+          "end": 21,
+          "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+          "source_type": "postgresql_documentation",
+          "score": 0.03076923076923077
+        }
+      ]
+    },
+    {
+      "t": 0.039,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-bitmap-scans.md:L6-L13",
+        "query-plans/using-explain.md:L155-L183",
+        "indexes/indexes-unique.md:L6-L21"
+      ],
+      "chars": 6855,
+      "budget": 8000
+    },
+    {
+      "t": 0.039,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.848,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-multicolumn.md:L34-L35",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 35,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index.\n"
+    }
+  ],
+  "id": "q01",
+  "type": "direct",
+  "reference_facts": [
+    "Диапазон задают равенство по первому столбцу a и неравенство по b, первому столбцу без условия равенства.",
+    "Условие по c можно проверить по индексу, но оно не сужает диапазон сканирования."
+  ],
+  "reference_locations": [
+    [
+      "indexes/indexes-multicolumn.md",
+      34
+    ],
+    [
+      "indexes/indexes-multicolumn.md",
+      34
+    ]
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 34,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+      "excerpt": "The exact rule is that equality constraints",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index."
+    },
+    {
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 34,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+      "excerpt": "Constraints on columns to the right of these columns",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 1,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 1,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

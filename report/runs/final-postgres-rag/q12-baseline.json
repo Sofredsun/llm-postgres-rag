@@ -1,0 +1,185 @@
+{
+  "question": "Сколько места на диске выделено моей базе на университетском сервере PostgreSQL?",
+  "answer": {
+    "answer": "Переданные фрагменты документации PostgreSQL 17 не содержат информации о том, сколько места на диске выделено конкретной базе данных на университетском сервере. Документация описывает общие принципы работы индексов, планировщика запросов и использования EXPLAIN, но не предоставляет данных о конфигурации или квотах конкретного сервера.",
+    "source_ids": [],
+    "status": "insufficient_context"
+  },
+  "raw": "{\n  \"answer\": \"Переданные фрагменты документации PostgreSQL 17 не содержат информации о том, сколько места на диске выделено конкретной базе данных на университетском сервере. Документация описывает общие принципы работы индексов, планировщика запросов и использования EXPLAIN, но не предоставляет данных о конфигурации или квотах конкретного сервера.\",\n  \"source_ids\": [],\n  \"status\": \"insufficient_context\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-partial.md:L125-L135",
+      "path": "indexes/indexes-partial.md",
+      "start": 125,
+      "end": 135,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "This is a bad idea! Almost certainly, you'll be better off with a single non-partial index, declared like\n\n```sql\nCREATE INDEX mytable_cat_data ON mytable (category, data);\n```\n\n(Put the category column first, for the reasons described in [Section 11.3](https://www.postgresql.org/docs/17/indexes-multicolumn.html).) While a search in this larger index might have to descend through a couple more tree levels than a search in a smaller index, that's almost certainly going to be cheaper than the planner effort needed to select the appropriate one of the partial indexes. The core of the problem is that the system does not understand the relationship among the partial indexes, and will laboriously test each one to see if it's applicable to the current query.\n\nIf your table is large enough that a single index really is a bad idea, you should look into using partitioning instead (see [Section 5.12](https://www.postgresql.org/docs/17/ddl-partitioning.html)). With that mechanism, the system does understand that the tables and indexes are non-overlapping, so far better performance is possible.\n\nMore information about partial indexes can be found in [[ston89b]](https://www.postgresql.org/docs/17/biblio.html#STON89B), [[olson93]](https://www.postgresql.org/docs/17/biblio.html#OLSON93), and [[seshadri95]](https://www.postgresql.org/docs/17/biblio.html#SESHADRI95)."
+    },
+    {
+      "id": "indexes/indexes-examine.md:L14-L21",
+      "path": "indexes/indexes-examine.md",
+      "start": 14,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- Always run [ANALYZE](https://www.postgresql.org/docs/17/sql-analyze.html) first. This command collects statistics about the distribution of the values in the table. This information is required to estimate the number of rows returned by a query, which is needed by the planner to assign realistic costs to each possible query plan. In absence of any real statistics, some default values are assumed, which are almost certain to be inaccurate. Examining an application's index usage without having run `ANALYZE` is therefore a lost cause. See [Section 24.1.3](https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-STATISTICS) and [Section 24.1.6](https://www.postgresql.org/docs/17/routine-vacuuming.html#AUTOVACUUM) for more information.\n\n- Use real data for experimentation. Using test data for setting up indexes will tell you what indexes you need for the test data, but that is all.\n\n  It is especially fatal to use very small test data sets. While selecting 1000 out of 100000 rows could be a candidate for an index, selecting 1 out of 100 rows will hardly be, because the 100 rows probably fit within a single disk page, and there is no plan that can beat sequentially fetching 1 disk page.\n\n  Also be careful when making up test data, which is often unavoidable when the application is not yet in production. Values that are very similar, completely random, or inserted in sorted order will skew the statistics away from the distribution that real data would have.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L32-L43",
+      "path": "query-plans/using-explain.md",
+      "start": 32,
+      "end": 43,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "Since this query has no `WHERE` clause, it must scan all the rows of the table, so the planner has chosen to use a simple sequential scan plan. The numbers that are quoted in parentheses are (left to right):\n\n- Estimated start-up cost. This is the time expended before the output phase can begin, e.g., time to do the sorting in a sort node.\n\n- Estimated total cost. This is stated on the assumption that the plan node is run to completion, i.e., all available rows are retrieved. In practice a node's parent node might stop short of reading all available rows (see the `LIMIT` example below).\n\n- Estimated number of rows output by this plan node. Again, the node is assumed to be run to completion.\n\n- Estimated average width of rows output by this plan node (in bytes).\n\nThe costs are measured in arbitrary units determined by the planner's cost parameters (see [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). Traditional practice is to measure the costs in units of disk page fetches; that is, [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST) is conventionally set to `1.0` and the other cost parameters are set relative to that. The examples in this section are run with the default cost parameters.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L64-L78",
+      "path": "query-plans/using-explain.md",
+      "start": 64,
+      "end": 78,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "you will find that `tenk1` has 345 disk pages and 10000 rows. The estimated cost is computed as (disk pages read * [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST)) + (rows scanned * [cpu_tuple_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-CPU-TUPLE-COST)). By default, `seq_page_cost` is 1.0 and `cpu_tuple_cost` is 0.01, so the estimated cost is (345 * 1.0) + (10000 * 0.01) = 445.\n\nNow let's modify the query to add a `WHERE` condition:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 7000;\n\n                         QUERY PLAN\n------------------------------------------------------------\n Seq Scan on tenk1  (cost=0.00..470.00 rows=7000 width=244)\n   Filter: (unique1 < 7000)\n```\n\nNotice that the `EXPLAIN` output shows the `WHERE` clause being applied as a “filter” condition attached to the Seq Scan plan node. This means that the plan node checks the condition for each row it scans, and outputs only the ones that pass the condition. The estimate of output rows has been reduced because of the `WHERE` clause. However, the scan will still have to visit all 10000 rows, so the cost hasn't decreased; in fact it has gone up a bit (by 10000 * [cpu_operator_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-CPU-OPERATOR-COST), to be exact) to reflect the extra CPU time spent checking the `WHERE` condition.\n"
+    },
+    {
+      "id": "indexes/indexes-partial.md:L109-L124",
+      "path": "indexes/indexes-partial.md",
+      "start": 109,
+      "end": 124,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "Finally, a partial index can also be used to override the system's query plan choices. Also, data sets with peculiar distributions might cause the system to use an index when it really should not. In that case the index can be set up so that it is not available for the offending query. Normally, PostgreSQL makes reasonable choices about index usage (e.g., it avoids them when retrieving common values, so the earlier example really only saves index size, it is not required to avoid index usage), and grossly incorrect plan choices are cause for a bug report.\n\nKeep in mind that setting up a partial index indicates that you know at least as much as the query planner knows, in particular you know when an index might be profitable. Forming this knowledge requires experience and understanding of how indexes in PostgreSQL work. In most cases, the advantage of a partial index over a regular index will be minimal. There are cases where they are quite counterproductive, as in [Example 11.4](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX4).\n\nExample 11.4. Do Not Use Partial Indexes as a Substitute for Partitioning\n\nYou might be tempted to create a large set of non-overlapping partial indexes, for example\n\n```sql\nCREATE INDEX mytable_cat_1 ON mytable (data) WHERE category = 1;\nCREATE INDEX mytable_cat_2 ON mytable (data) WHERE category = 2;\nCREATE INDEX mytable_cat_3 ON mytable (data) WHERE category = 3;\n...\nCREATE INDEX mytable_cat_N ON mytable (data) WHERE category = N;\n```\n"
+    }
+  ],
+  "context_chars": 7791,
+  "elapsed_s": 1.1174,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Сколько места на диске выделено моей базе на университетском сервере PostgreSQL?"
+    },
+    {
+      "t": 0.029,
+      "step": "retrieval",
+      "k": 5,
+      "method": "weighted_rrf",
+      "vector_ids": [
+        "indexes/indexes-examine.md:L14-L21",
+        "query-plans/using-explain.md:L32-L43",
+        "query-plans/using-explain.md:L64-L78",
+        "indexes/indexes-partial.md:L125-L135",
+        "indexes/indexes-partial.md:L109-L124"
+      ],
+      "bm25_ids": [
+        "indexes/indexes-types.md:L62-L75",
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-partial.md:L125-L135",
+        "indexes/indexes-types.md:L6-L15",
+        "indexes/indexes-types.md:L42-L61"
+      ],
+      "hits": [
+        {
+          "id": "indexes/indexes-partial.md:L125-L135",
+          "path": "indexes/indexes-partial.md",
+          "start": 125,
+          "end": 135,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.04712301587301587
+        },
+        {
+          "id": "indexes/indexes-examine.md:L14-L21",
+          "path": "indexes/indexes-examine.md",
+          "start": 14,
+          "end": 21,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.03278688524590164
+        },
+        {
+          "id": "query-plans/using-explain.md:L32-L43",
+          "path": "query-plans/using-explain.md",
+          "start": 32,
+          "end": 43,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.03225806451612903
+        },
+        {
+          "id": "query-plans/using-explain.md:L64-L78",
+          "path": "query-plans/using-explain.md",
+          "start": 64,
+          "end": 78,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.031746031746031744
+        },
+        {
+          "id": "indexes/indexes-partial.md:L109-L124",
+          "path": "indexes/indexes-partial.md",
+          "start": 109,
+          "end": 124,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.03076923076923077
+        }
+      ]
+    },
+    {
+      "t": 0.029,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-partial.md:L125-L135",
+        "indexes/indexes-examine.md:L14-L21",
+        "query-plans/using-explain.md:L32-L43",
+        "query-plans/using-explain.md:L64-L78",
+        "indexes/indexes-partial.md:L109-L124"
+      ],
+      "chars": 7791,
+      "budget": 8000
+    },
+    {
+      "t": 0.029,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.117,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [],
+  "id": "q12",
+  "type": "unanswerable",
+  "reference_facts": [],
+  "reference_locations": [],
+  "reference_passages": [],
+  "missing_data": "Нужна установленная администратором дисковая квота именно этой базы на университетском сервере.",
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "insufficient_context",
+    "expected_status": "insufficient_context",
+    "status_correct": true,
+    "reference_context_status": "insufficient_context",
+    "status_matches_reference_context": true,
+    "evidence_total": 0,
+    "evidence_in_context": 0,
+    "evidence_cited": 0,
+    "citations": 0,
+    "relevant_citations": 0,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

@@ -1,0 +1,261 @@
+[
+  {
+    "id": "q01",
+    "type": "direct",
+    "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+    "facts": [
+      {
+        "text": "Диапазон задают равенство по первому столбцу a и неравенство по b, первому столбцу без условия равенства.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-multicolumn.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+          "excerpt": "The exact rule is that equality constraints"
+        }
+      },
+      {
+        "text": "Условие по c можно проверить по индексу, но оно не сужает диапазон сканирования.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-multicolumn.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+          "excerpt": "Constraints on columns to the right of these columns"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q02",
+    "type": "multi_source",
+    "question": "Какой тип индекса PostgreSQL может возвращать строки в порядке ORDER BY x и почему это полезно при LIMIT? Как включить в такой индекс столбец payload, который нужен в SELECT, но не должен входить в ключ?",
+    "facts": [
+      {
+        "text": "B-tree — единственный тип индекса PostgreSQL, который может выдавать строки в отсортированном порядке.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-ordering.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+          "excerpt": "only B-tree can produce sorted output"
+        }
+      },
+      {
+        "text": "Индекс с подходящим порядком позволяет сразу получить первые n строк. Отдельная сортировка должна обработать весь входной набор, чтобы их определить.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-ordering.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+          "excerpt": "an explicit sort will have to process all the data"
+        }
+      },
+      {
+        "text": "Столбец payload можно добавить как неключевой столбец через INCLUDE (payload), чтобы он был доступен для Index Only Scan.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-index-only-scans.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+          "excerpt": "This is done by adding an `INCLUDE` clause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q03",
+    "type": "unanswerable",
+    "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?",
+    "missing_data": "Нужен фактический план последнего выполнения этого запроса на университетском сервере с именем узла сканирования."
+  },
+  {
+    "id": "q04",
+    "type": "direct",
+    "question": "Допускает ли уникальный индекс PostgreSQL несколько значений NULL по умолчанию и что меняет NULLS NOT DISTINCT?",
+    "facts": [
+      {
+        "text": "По умолчанию значения NULL не считаются равными, поэтому уникальный индекс допускает несколько NULL.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-unique.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-unique.html",
+          "excerpt": "null values in a unique column are not considered equal"
+        }
+      },
+      {
+        "text": "При NULLS NOT DISTINCT значения NULL считаются равными при проверке уникальности.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-unique.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-unique.html",
+          "excerpt": "causes the index to treat nulls as equal"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q05",
+    "type": "paraphrased",
+    "question": "Я ищу строки по приведённому к нижнему регистру col1 через WHERE lower(col1) = 'value'. Что индексировать и придётся ли заново вычислять lower(col1) при поиске, вставке или обновлении строки?",
+    "facts": [
+      {
+        "text": "Нужен индекс по выражению lower(col1).",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-expressional.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+          "excerpt": "SELECT * FROM test1 WHERE lower(col1) = 'value';",
+          "through": "CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));"
+        }
+      },
+      {
+        "text": "Выражение вычисляется при вставке строк и при обновлениях без HOT. При поиске используется значение, уже сохранённое в индексе.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-expressional.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+          "excerpt": "the index expressions are not recomputed during an indexed search"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q06",
+    "type": "paraphrased",
+    "question": "В индексе есть только строки с x < 2. Запрос ищет строки с x < $1, а число станет известно лишь после построения плана. Почему планировщик не может рассчитывать на этот индекс?",
+    "facts": [
+      {
+        "text": "На этапе планирования PostgreSQL должен установить, что из условия WHERE следует предикат индекса.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-partial.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html",
+          "excerpt": "mathematically implies the predicate of the index"
+        }
+      },
+      {
+        "text": "При неизвестном значении параметра нельзя гарантировать, что из x < $1 следует x < 2 для всех возможных значений $1.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-partial.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html",
+          "excerpt": "for all possible values of the parameter"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q07",
+    "type": "paraphrased",
+    "question": "Все запрошенные значения уже лежат в индексе, но при Index Only Scan PostgreSQL всё равно читает страницы таблицы. Что именно он проверяет и когда без чтения таблицы не обойтись?",
+    "facts": [
+      {
+        "text": "Для проверки видимости по MVCC сканирование проверяет бит страницы таблицы в карте видимости.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-index-only-scans.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+          "excerpt": "checks the visibility map bit for the corresponding heap page"
+        }
+      },
+      {
+        "text": "Если бит не установлен, видимость строки нужно проверить в самой таблице.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-index-only-scans.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+          "excerpt": "the heap entry must be visited to find out whether it's visible"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q08",
+    "type": "unanswerable",
+    "question": "Сколько байтов сейчас занимает индекс BRIN orders_created_at_brin в моей учебной базе?",
+    "missing_data": "Нужен текущий замер размера конкретного индекса orders_created_at_brin в учебной базе, в байтах."
+  },
+  {
+    "id": "q09",
+    "type": "direct",
+    "question": "Что показывает оценка rows в выводе EXPLAIN PostgreSQL, что означают два числа в cost и в каких единицах выражена стоимость?",
+    "facts": [
+      {
+        "text": "Оценка rows показывает, сколько строк узел выдаст после фильтрации.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "excerpt": "the number emitted by the node"
+        }
+      },
+      {
+        "text": "Первое число в cost оценивает работу до начала выдачи строк.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "excerpt": "Estimated start-up cost"
+        }
+      },
+      {
+        "text": "Второе число в cost оценивает полную стоимость при выполнении узла до конца.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "excerpt": "Estimated total cost"
+        }
+      },
+      {
+        "text": "Стоимость выражается в условных единицах планировщика.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "excerpt": "The costs are measured in arbitrary units"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q10",
+    "type": "multi_source",
+    "question": "Как подготовить статистику перед проверкой использования индексов и как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+    "facts": [
+      {
+        "text": "EXPLAIN ANALYZE действительно выполняет UPDATE и показывает фактическую статистику выполнения.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "excerpt": "displays the true row counts and true run time"
+        }
+      },
+      {
+        "text": "Выполните BEGIN, затем EXPLAIN ANALYZE UPDATE ... и после этого ROLLBACK для отката изменений.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "excerpt": "BEGIN;",
+          "through": "ROLLBACK;"
+        }
+      },
+      {
+        "text": "Перед проверкой использования индексов выполните ANALYZE для таблицы, чтобы собрать статистику распределения значений для планировщика.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-examine.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html",
+          "excerpt": "Always run [ANALYZE]"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q11",
+    "type": "multi_source",
+    "question": "Что делают узлы Bitmap Index Scan и Bitmap Heap Scan и почему ORDER BY может потребовать отдельной сортировки?",
+    "facts": [
+      {
+        "text": "Bitmap Index Scan находит адреса подходящих строк по индексу. Bitmap Heap Scan читает эти строки из таблицы.",
+        "source": {
+          "path": "corpus/docs/query-plans/using-explain.md",
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "excerpt": "the child plan node visits an index"
+        }
+      },
+      {
+        "text": "При чтении строк в физическом порядке порядок индекса теряется, поэтому для ORDER BY нужна отдельная сортировка.",
+        "source": {
+          "path": "corpus/docs/indexes/indexes-bitmap-scans.md",
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html",
+          "excerpt": "any ordering of the original indexes is lost"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q12",
+    "type": "unanswerable",
+    "question": "Сколько места на диске выделено моей базе на университетском сервере PostgreSQL?",
+    "missing_data": "Нужна установленная администратором дисковая квота именно этой базы на университетском сервере."
+  }
+]

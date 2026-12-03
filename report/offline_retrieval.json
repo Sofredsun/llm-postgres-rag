@@ -59,85 +59,7 @@
         "end": 13,
         "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
         "source_type": "postgresql_documentation",
-        "score": 0.860336
-      },
-      {
-        "id": "indexes/indexes-types.md:L42-L61",
-        "path": "indexes/indexes-types.md",
-        "start": 42,
-        "end": 61,
-        "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPE-GIST",
-        "source_type": "postgresql_documentation",
-        "score": 0.836552
-      },
-      {
-        "id": "indexes/indexes-index-only-scans.md:L6-L13",
-        "path": "indexes/indexes-index-only-scans.md",
-        "start": 6,
-        "end": 13,
-        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
-        "source_type": "postgresql_documentation",
-        "score": 0.828157
-      },
-      {
-        "id": "indexes/indexes-types.md:L90-L100",
-        "path": "indexes/indexes-types.md",
-        "start": 90,
-        "end": 100,
-        "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BRIN",
-        "source_type": "postgresql_documentation",
-        "score": 0.828141
-      },
-      {
-        "id": "indexes/indexes-types.md:L62-L75",
-        "path": "indexes/indexes-types.md",
-        "start": 62,
-        "end": 75,
-        "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPE-SPGIST",
-        "source_type": "postgresql_documentation",
-        "score": 0.827418
-      }
-    ],
-    "evidence_hits": 2,
-    "evidence_total": 2
-  },
-  "q03": {
-    "hits": [
-      {
-        "id": "indexes/indexes-bitmap-scans.md:L6-L13",
-        "path": "indexes/indexes-bitmap-scans.md",
-        "start": 6,
-        "end": 13,
-        "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
-        "source_type": "postgresql_documentation",
-        "score": 0.832577
-      },
-      {
-        "id": "indexes/indexes-intro.md:L51-L61",
-        "path": "indexes/indexes-intro.md",
-        "start": 51,
-        "end": 61,
-        "url": "https://www.postgresql.org/docs/17/indexes-intro.html#INDEXES-INTRO",
-        "source_type": "postgresql_documentation",
-        "score": 0.826617
-      },
-      {
-        "id": "indexes/indexes-bitmap-scans.md:L14-L15",
-        "path": "indexes/indexes-bitmap-scans.md",
-        "start": 14,
-        "end": 15,
-        "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
-        "source_type": "postgresql_documentation",
-        "score": 0.826523
-      },
-      {
-        "id": "indexes/indexes-index-only-scans.md:L6-L13",
-        "path": "indexes/indexes-index-only-scans.md",
-        "start": 6,
-        "end": 13,
-        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
-        "source_type": "postgresql_documentation",
-        "score": 0.82512
+        "score": 0.84838
       },
       {
         "id": "indexes/indexes-index-only-scans.md:L56-L65",
@@ -146,11 +68,89 @@
         "end": 65,
         "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
         "source_type": "postgresql_documentation",
-        "score": 0.822752
+        "score": 0.845575
+      },
+      {
+        "id": "indexes/indexes-index-only-scans.md:L66-L75",
+        "path": "indexes/indexes-index-only-scans.md",
+        "start": 66,
+        "end": 75,
+        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+        "source_type": "postgresql_documentation",
+        "score": 0.843308
+      },
+      {
+        "id": "indexes/indexes-partial.md:L87-L88",
+        "path": "indexes/indexes-partial.md",
+        "start": 87,
+        "end": 88,
+        "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+        "source_type": "postgresql_documentation",
+        "score": 0.836804
+      },
+      {
+        "id": "indexes/indexes-partial.md:L109-L124",
+        "path": "indexes/indexes-partial.md",
+        "start": 109,
+        "end": 124,
+        "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+        "source_type": "postgresql_documentation",
+        "score": 0.835825
       }
     ],
-    "evidence_hits": 1,
-    "evidence_total": 1
+    "evidence_hits": 2,
+    "evidence_total": 3
+  },
+  "q03": {
+    "hits": [
+      {
+        "id": "query-plans/using-explain.md:L64-L78",
+        "path": "query-plans/using-explain.md",
+        "start": 64,
+        "end": 78,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+        "source_type": "postgresql_documentation",
+        "score": 0.811575
+      },
+      {
+        "id": "query-plans/using-explain.md:L507-L528",
+        "path": "query-plans/using-explain.md",
+        "start": 507,
+        "end": 528,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+        "source_type": "postgresql_documentation",
+        "score": 0.806405
+      },
+      {
+        "id": "indexes/indexes-index-only-scans.md:L97-L97",
+        "path": "indexes/indexes-index-only-scans.md",
+        "start": 97,
+        "end": 97,
+        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+        "source_type": "postgresql_documentation",
+        "score": 0.805137
+      },
+      {
+        "id": "query-plans/using-explain.md:L32-L43",
+        "path": "query-plans/using-explain.md",
+        "start": 32,
+        "end": 43,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+        "source_type": "postgresql_documentation",
+        "score": 0.803941
+      },
+      {
+        "id": "indexes/indexes-examine.md:L22-L25",
+        "path": "indexes/indexes-examine.md",
+        "start": 22,
+        "end": 25,
+        "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+        "source_type": "postgresql_documentation",
+        "score": 0.803919
+      }
+    ],
+    "evidence_hits": 0,
+    "evidence_total": 0
   },
   "q04": {
     "hits": [
@@ -212,7 +212,7 @@
         "end": 39,
         "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
         "source_type": "postgresql_documentation",
-        "score": 0.840749
+        "score": 0.831692
       },
       {
         "id": "indexes/indexes-expressional.md:L40-L40",
@@ -221,7 +221,7 @@
         "end": 40,
         "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
         "source_type": "postgresql_documentation",
-        "score": 0.817325
+        "score": 0.819035
       },
       {
         "id": "indexes/indexes-collations.md:L6-L39",
@@ -230,7 +230,7 @@
         "end": 39,
         "url": "https://www.postgresql.org/docs/17/indexes-collations.html#INDEXES-COLLATIONS",
         "source_type": "postgresql_documentation",
-        "score": 0.814376
+        "score": 0.818982
       },
       {
         "id": "query-plans/using-explain.md:L98-L122",
@@ -239,16 +239,16 @@
         "end": 122,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
         "source_type": "postgresql_documentation",
-        "score": 0.812738
+        "score": 0.81642
       },
       {
-        "id": "query-plans/using-explain.md:L507-L528",
+        "id": "query-plans/using-explain.md:L155-L183",
         "path": "query-plans/using-explain.md",
-        "start": 507,
-        "end": 528,
-        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+        "start": 155,
+        "end": 183,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
         "source_type": "postgresql_documentation",
-        "score": 0.812086
+        "score": 0.812653
       }
     ],
     "evidence_hits": 2,
@@ -257,13 +257,22 @@
   "q06": {
     "hits": [
       {
-        "id": "indexes/indexes-partial.md:L87-L88",
-        "path": "indexes/indexes-partial.md",
-        "start": 87,
-        "end": 88,
-        "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+        "id": "indexes/indexes-examine.md:L26-L28",
+        "path": "indexes/indexes-examine.md",
+        "start": 26,
+        "end": 28,
+        "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
         "source_type": "postgresql_documentation",
-        "score": 0.892755
+        "score": 0.834942
+      },
+      {
+        "id": "query-plans/using-explain.md:L98-L122",
+        "path": "query-plans/using-explain.md",
+        "start": 98,
+        "end": 122,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+        "source_type": "postgresql_documentation",
+        "score": 0.828686
       },
       {
         "id": "indexes/indexes-index-only-scans.md:L76-L96",
@@ -272,34 +281,25 @@
         "end": 96,
         "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
         "source_type": "postgresql_documentation",
-        "score": 0.865092
+        "score": 0.824343
       },
       {
-        "id": "indexes/indexes-partial.md:L109-L124",
+        "id": "query-plans/using-explain.md:L155-L183",
+        "path": "query-plans/using-explain.md",
+        "start": 155,
+        "end": 183,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+        "source_type": "postgresql_documentation",
+        "score": 0.823721
+      },
+      {
+        "id": "indexes/indexes-partial.md:L87-L88",
         "path": "indexes/indexes-partial.md",
-        "start": 109,
-        "end": 124,
+        "start": 87,
+        "end": 88,
         "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
         "source_type": "postgresql_documentation",
-        "score": 0.854526
-      },
-      {
-        "id": "indexes/indexes-examine.md:L26-L28",
-        "path": "indexes/indexes-examine.md",
-        "start": 26,
-        "end": 28,
-        "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
-        "source_type": "postgresql_documentation",
-        "score": 0.853189
-      },
-      {
-        "id": "indexes/indexes-examine.md:L22-L25",
-        "path": "indexes/indexes-examine.md",
-        "start": 22,
-        "end": 25,
-        "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
-        "source_type": "postgresql_documentation",
-        "score": 0.845762
+        "score": 0.820735
       }
     ],
     "evidence_hits": 1,
@@ -308,31 +308,22 @@
   "q07": {
     "hits": [
       {
+        "id": "indexes/indexes-index-only-scans.md:L32-L33",
+        "path": "indexes/indexes-index-only-scans.md",
+        "start": 32,
+        "end": 33,
+        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+        "source_type": "postgresql_documentation",
+        "score": 0.859431
+      },
+      {
         "id": "indexes/indexes-index-only-scans.md:L6-L13",
         "path": "indexes/indexes-index-only-scans.md",
         "start": 6,
         "end": 13,
         "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
         "source_type": "postgresql_documentation",
-        "score": 0.861246
-      },
-      {
-        "id": "indexes/indexes-index-only-scans.md:L97-L97",
-        "path": "indexes/indexes-index-only-scans.md",
-        "start": 97,
-        "end": 97,
-        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
-        "source_type": "postgresql_documentation",
-        "score": 0.850924
-      },
-      {
-        "id": "indexes/indexes-index-only-scans.md:L66-L75",
-        "path": "indexes/indexes-index-only-scans.md",
-        "start": 66,
-        "end": 75,
-        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
-        "source_type": "postgresql_documentation",
-        "score": 0.845188
+        "score": 0.858698
       },
       {
         "id": "indexes/indexes-index-only-scans.md:L76-L96",
@@ -341,16 +332,25 @@
         "end": 96,
         "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
         "source_type": "postgresql_documentation",
-        "score": 0.844285
+        "score": 0.849696
       },
       {
-        "id": "indexes/indexes-index-only-scans.md:L32-L33",
+        "id": "indexes/indexes-index-only-scans.md:L97-L97",
         "path": "indexes/indexes-index-only-scans.md",
-        "start": 32,
-        "end": 33,
+        "start": 97,
+        "end": 97,
         "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
         "source_type": "postgresql_documentation",
-        "score": 0.842615
+        "score": 0.849018
+      },
+      {
+        "id": "indexes/indexes-examine.md:L22-L25",
+        "path": "indexes/indexes-examine.md",
+        "start": 22,
+        "end": 25,
+        "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+        "source_type": "postgresql_documentation",
+        "score": 0.846656
       }
     ],
     "evidence_hits": 1,
@@ -365,47 +365,47 @@
         "end": 100,
         "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BRIN",
         "source_type": "postgresql_documentation",
-        "score": 0.870365
+        "score": 0.834201
       },
       {
-        "id": "indexes/indexes-multicolumn.md:L36-L43",
-        "path": "indexes/indexes-multicolumn.md",
-        "start": 36,
-        "end": 43,
-        "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+        "id": "query-plans/using-explain.md:L457-L481",
+        "path": "query-plans/using-explain.md",
+        "start": 457,
+        "end": 481,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
         "source_type": "postgresql_documentation",
-        "score": 0.81923
+        "score": 0.792044
       },
       {
-        "id": "indexes/indexes-index-only-scans.md:L14-L31",
-        "path": "indexes/indexes-index-only-scans.md",
-        "start": 14,
-        "end": 31,
-        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+        "id": "query-plans/using-explain.md:L155-L183",
+        "path": "query-plans/using-explain.md",
+        "start": 155,
+        "end": 183,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
         "source_type": "postgresql_documentation",
-        "score": 0.794184
+        "score": 0.78845
       },
       {
-        "id": "indexes/indexes-types.md:L76-L89",
+        "id": "indexes/indexes-types.md:L6-L15",
         "path": "indexes/indexes-types.md",
-        "start": 76,
-        "end": 89,
-        "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-GIN",
+        "start": 6,
+        "end": 15,
+        "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES",
         "source_type": "postgresql_documentation",
-        "score": 0.791427
+        "score": 0.785529
       },
       {
-        "id": "indexes/indexes-index-only-scans.md:L66-L75",
-        "path": "indexes/indexes-index-only-scans.md",
-        "start": 66,
-        "end": 75,
-        "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+        "id": "query-plans/using-explain.md:L184-L203",
+        "path": "query-plans/using-explain.md",
+        "start": 184,
+        "end": 203,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
         "source_type": "postgresql_documentation",
-        "score": 0.791157
+        "score": 0.784958
       }
     ],
-    "evidence_hits": 1,
-    "evidence_total": 1
+    "evidence_hits": 0,
+    "evidence_total": 0
   },
   "q09": {
     "hits": [
@@ -416,25 +416,7 @@
         "end": 380,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
         "source_type": "postgresql_documentation",
-        "score": 0.844403
-      },
-      {
-        "id": "query-plans/using-explain.md:L6-L15",
-        "path": "query-plans/using-explain.md",
-        "start": 6,
-        "end": 15,
-        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN",
-        "source_type": "postgresql_documentation",
-        "score": 0.837101
-      },
-      {
-        "id": "query-plans/using-explain.md:L44-L63",
-        "path": "query-plans/using-explain.md",
-        "start": 44,
-        "end": 63,
-        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
-        "source_type": "postgresql_documentation",
-        "score": 0.832853
+        "score": 0.84364
       },
       {
         "id": "query-plans/using-explain.md:L32-L43",
@@ -443,32 +425,41 @@
         "end": 43,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
         "source_type": "postgresql_documentation",
-        "score": 0.83252
+        "score": 0.836761
       },
       {
-        "id": "query-plans/using-explain.md:L425-L452",
+        "id": "query-plans/using-explain.md:L44-L63",
         "path": "query-plans/using-explain.md",
-        "start": 425,
-        "end": 452,
-        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+        "start": 44,
+        "end": 63,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
         "source_type": "postgresql_documentation",
-        "score": 0.831208
+        "score": 0.834746
+      },
+      {
+        "id": "query-plans/using-explain.md:L6-L15",
+        "path": "query-plans/using-explain.md",
+        "start": 6,
+        "end": 15,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN",
+        "source_type": "postgresql_documentation",
+        "score": 0.833936
+      },
+      {
+        "id": "indexes/indexes-examine.md:L26-L28",
+        "path": "indexes/indexes-examine.md",
+        "start": 26,
+        "end": 28,
+        "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+        "source_type": "postgresql_documentation",
+        "score": 0.830235
       }
     ],
-    "evidence_hits": 3,
-    "evidence_total": 3
+    "evidence_hits": 4,
+    "evidence_total": 4
   },
   "q10": {
     "hits": [
-      {
-        "id": "query-plans/using-explain.md:L529-L532",
-        "path": "query-plans/using-explain.md",
-        "start": 529,
-        "end": 532,
-        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
-        "source_type": "postgresql_documentation",
-        "score": 0.85754
-      },
       {
         "id": "query-plans/using-explain.md:L482-L502",
         "path": "query-plans/using-explain.md",
@@ -476,16 +467,16 @@
         "end": 502,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
         "source_type": "postgresql_documentation",
-        "score": 0.854717
+        "score": 0.854077
       },
       {
-        "id": "query-plans/using-explain.md:L507-L528",
+        "id": "query-plans/using-explain.md:L529-L532",
         "path": "query-plans/using-explain.md",
-        "start": 507,
-        "end": 528,
+        "start": 529,
+        "end": 532,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
         "source_type": "postgresql_documentation",
-        "score": 0.846446
+        "score": 0.853902
       },
       {
         "id": "query-plans/using-explain.md:L375-L380",
@@ -494,7 +485,16 @@
         "end": 380,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
         "source_type": "postgresql_documentation",
-        "score": 0.845199
+        "score": 0.85044
+      },
+      {
+        "id": "query-plans/using-explain.md:L507-L528",
+        "path": "query-plans/using-explain.md",
+        "start": 507,
+        "end": 528,
+        "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+        "source_type": "postgresql_documentation",
+        "score": 0.844307
       },
       {
         "id": "query-plans/using-explain.md:L350-L374",
@@ -503,11 +503,11 @@
         "end": 374,
         "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
         "source_type": "postgresql_documentation",
-        "score": 0.835254
+        "score": 0.842075
       }
     ],
     "evidence_hits": 2,
-    "evidence_total": 2
+    "evidence_total": 3
   },
   "q11": {
     "hits": [

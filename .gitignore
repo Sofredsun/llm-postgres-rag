@@ -6,6 +6,11 @@ __pycache__/
 .ipynb_checkpoints/
 corpus/html/
 /indexes/
-/report/runs/
+/report/runs/*
+!/report/runs/final-postgres-rag/
+/report/runs/final-postgres-rag/*
+!/report/runs/final-postgres-rag/*.json
+!/report/runs/final-postgres-rag/review.md
+!/report/runs/final-postgres-rag/review-summary.md
 *.zip
 .idea/
