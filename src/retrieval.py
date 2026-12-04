@@ -134,6 +134,8 @@ def build_indexes(corpus: Corpus, directory: Path = INDEX_DIR) -> None:
     for kind, entries in chunks.items():
         arrays[kind] = encoder.passages([chunk.searchable for chunk in entries])
         arrays[f"{kind}_ids"] = [chunk.id for chunk in entries]
+        bm25 = BM25Okapi([tokens(chunk.searchable) for chunk in entries])
+        arrays[f"{kind}_bm25"] = json.dumps(vars(bm25), ensure_ascii=False)
     directory.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as temporary:
         staging = Path(temporary.name)
@@ -159,12 +161,19 @@ class Retrieval:
                 metadata = json.loads(saved["metadata"].item())
                 self.vectors = saved[strategy]
                 ids = saved[f"{strategy}_ids"].tolist()
+                bm25_state = json.loads(saved[f"{strategy}_bm25"].item()) if fulltext else None
         except (FileNotFoundError, KeyError) as error:
             raise ValueError(REBUILD) from error
         if (metadata != {"encoder": ENCODER, "corpus_fingerprint": corpus.fingerprint}
                 or ids != list(self.by_id) or self.vectors.shape != (len(ids), DIMENSIONS)):
             raise ValueError(f"Индекс устарел. {REBUILD}")
-        self.bm25 = BM25Okapi([tokens(chunk.searchable) for chunk in self.chunks]) if fulltext else None
+        self.bm25 = None
+        if bm25_state is not None:
+            if bm25_state["corpus_size"] != len(ids):
+                raise ValueError(f"Индекс устарел. {REBUILD}")
+            # Восстанавливаем статистики rank-bm25 без токенизации корпуса и пересчета IDF
+            self.bm25 = BM25Okapi.__new__(BM25Okapi)
+            vars(self.bm25).update(bm25_state)
 
     @classmethod
     def selected(cls, corpus: Corpus):
