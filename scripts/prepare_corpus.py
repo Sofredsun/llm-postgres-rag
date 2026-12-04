@@ -104,6 +104,10 @@ def main():
         path = f"{PAGES[page]}/{page}.md"
         output = ROOT / "docs" / path
         markdown = convert(html, url, str(args.date))
+        if args.html_dir is None:
+            raw = ROOT / "html" / f"{page}.html"
+            raw.parent.mkdir(parents=True, exist_ok=True)
+            raw.write_bytes(html)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(markdown, encoding="utf-8", newline="\n")
         records[path] = {"url": url, "downloaded": str(args.date), "source_type": SOURCE_TYPE}

@@ -1,12 +1,25 @@
 import re
 from pathlib import Path
+from io import BytesIO
 
 import pytest
 from bs4 import BeautifulSoup
 
 from scripts.prepare_corpus import convert
+from scripts import prepare_corpus
 from src.evaluation import load_questions
 from src.retrieval import Corpus
+
+
+def test_download_preserves_html_for_offline_conversion(tmp_path, monkeypatch):
+    page = "indexes-intro"
+    html = b'<div id="docContent"><div class="sect1"><h2>Indexes</h2></div></div>'
+    monkeypatch.setattr(prepare_corpus, "ROOT", tmp_path)
+    monkeypatch.setattr(prepare_corpus, "urlopen", lambda *args, **kwargs: BytesIO(html))
+    monkeypatch.setattr("sys.argv", ["prepare_corpus", page, "--date", "2026-11-30"])
+    prepare_corpus.main()
+    assert (tmp_path / "html" / f"{page}.html").read_bytes() == html
+    assert "# Indexes" in (tmp_path / "docs" / "indexes" / f"{page}.md").read_text(encoding="utf-8")
 
 
 def test_corpus_and_plan_indentation():

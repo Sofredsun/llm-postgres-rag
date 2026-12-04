@@ -4,7 +4,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ipynb_checkpoints/
-corpus/html/
+/corpus/html/*
+!/corpus/html/indexes-*.html
+!/corpus/html/using-explain.html
 /indexes/
 /report/runs/*
 !/report/runs/final-postgres-rag/
