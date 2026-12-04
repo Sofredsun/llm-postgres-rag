@@ -1,6 +1,17 @@
 from src.tools import make_tools
 
 
+def test_grep_supports_directory_scope_and_regex(retrieval):
+    grep = make_tools(retrieval)["grep_corpus"]
+    result = grep.invoke({"needle": "visibility\\s+map", "regex": True, "path": "indexes/", "limit": 1})
+    assert len(result["matches"]) == 1
+    assert result["matches"][0]["path"].startswith("indexes/")
+    assert result["ids"] == result["matches"][0]["ids"]
+    assert grep.invoke({"needle": "[", "regex": True})["error"] == "invalid_pattern"
+    assert "matches" in grep.invoke({"needle": "["})
+    assert grep.invoke({"needle": "index", "path": "index"}) == {"error": "unknown_path"}
+
+
 def test_tools_resolve_corpus_lines_and_reject_other_paths(retrieval):
     tools = make_tools(retrieval)
     assert tools["read_file"].invoke({"path": "../../.env"})["error"] == "unknown_path"

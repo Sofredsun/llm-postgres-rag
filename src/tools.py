@@ -39,14 +39,27 @@ def make_tools(retrieval, *, fixed_k=False):
         return hits_payload(retrieval.search_fulltext(query, k=VECTOR_K))
 
     @tool
-    def grep_corpus(needle: QUERY, path: str = "", limit: K = 5) -> dict:
-        """Ищет буквальное совпадение без учета регистра и возвращает строки и ID фрагментов. Пустой path означает весь корпус."""
-        if path and path not in corpus.lines:
-            return {"error": "unknown_path"}
+    def grep_corpus(needle: QUERY, path: str = "", limit: K = 5, regex: bool = False) -> dict:
+        """
+        Возвращает строки и ID совпадений без учета регистра (от 1 до 5 строк)
+
+        path принимает файл или каталог относительно корпуса. Пустой path ищет везде.
+        При regex=true needle интерпретируется как регулярное выражение
+        """
+        paths = corpus.lines
+        if path in corpus.lines:
+            paths = [path]
+        elif path:
+            prefix = f"{path.rstrip('/')}/"
+            paths = [name for name in corpus.lines if name.startswith(prefix)]
+            if not paths:
+                return {"error": "unknown_path"}
+        try:
+            pattern = re.compile(needle if regex else re.escape(needle), re.IGNORECASE)
+        except (re.error, OverflowError):
+            return {"error": "invalid_pattern"}
         matches = []
         ids = {}
-        pattern = re.compile(re.escape(needle), re.IGNORECASE)
-        paths = [path] if path else corpus.lines
         for name in paths:
             for number, line in enumerate(corpus.lines[name], 1):
                 if pattern.search(line) and (chunks := retrieval.at_lines(name, number, number)):
