@@ -4,7 +4,7 @@
 
 [Отчет](report/report.md) · [Демонстрация с выводами](notebooks/demo.ipynb) · [Контрольные вопросы и эталоны](report/questions.json) · [Сравнение разбиений](report/retrieval_comparison.json) · [Сводка сохраненного прогона](report/runs/vector-20261204-153628-254934/summary.json) · [Ручная проверка](report/runs/vector-20261204-153628-254934/review.md)
 
-Основной прогон от 4 декабря 2026 года сравнивает векторную базу с агентом. Для базового ответа выполняется один векторный поиск по исходному вопросу. Ноутбук читает этот прогон по умолчанию. Отдельный CLI сохраняет гибридную базу E5 + BM25 для дополнительного сравнения.
+Основной прогон от 4 декабря 2026 года сравнивает векторную базу с агентом. CLI и ноутбук используют одну реализацию базового режима с одним векторным поиском по исходному вопросу. Ноутбук по умолчанию читает сохраненный прогон. В CLI опция --hybrid включает базу E5 + BM25 для дополнительного сравнения.
 
 ## Структура
 
@@ -12,13 +12,13 @@
 | --- | --- |
 | [src/config.py](src/config.py) | Чтение .env и клиент LiteLLM |
 | [src/encoder.py](src/encoder.py), [src/retrieval.py](src/retrieval.py) | Энкодер E5, два разбиения, векторный поиск, BM25 и связь строк с ID |
-| [src/baseline.py](src/baseline.py), [src/agent.py](src/agent.py) | Гибридная база из обычного CLI и цикл агентского поиска |
-| [src/tools.py](src/tools.py) | Векторный поиск, BM25, буквальный grep и навигация |
+| [src/baseline.py](src/baseline.py), [src/agent.py](src/agent.py) | Базовый RAG и цикл агентского поиска |
+| [src/tools.py](src/tools.py) | Векторный поиск, BM25, grep по строкам и навигация |
 | [src/chains.py](src/chains.py), [src/schema.py](src/schema.py) | Контекст, цепочка LangChain, схема Pydantic и проверка ссылок |
-| [src/journal.py](src/journal.py), [src/evaluation.py](src/evaluation.py) | События выполнения, разбор эталонов и расчёт метрик |
+| [src/journal.py](src/journal.py), [src/evaluation.py](src/evaluation.py) | События выполнения, разбор эталонов и расчет метрик |
 | [scripts/prepare_corpus.py](scripts/prepare_corpus.py), [scripts/build_indexes.py](scripts/build_indexes.py) | Подготовка Markdown, сборка индексов и сравнение разбиений |
 | [scripts/run_evaluation.py](scripts/run_evaluation.py) | Запуск обоих режимов текущего CLI и запись артефактов |
-| [corpus/docs/](corpus/docs/), [corpus/manifest.json](corpus/manifest.json) | Снимок PostgreSQL 17, даты загрузки и URL |
+| [corpus/html/](corpus/html/), [corpus/docs/](corpus/docs/), [corpus/manifest.json](corpus/manifest.json) | Исходные HTML, снимок Markdown, даты загрузки и URL |
 | [tests/](tests/), [pytest.ini](pytest.ini) | Тесты корпуса, цепочек, инструментов и оценки |
 | [notebooks/demo.ipynb](notebooks/demo.ipynb) | Демонстрация по заданию и запуск сравнения с векторной базой |
 | [report/](report/), [report/runs/vector-20261204-153628-254934/](report/runs/vector-20261204-153628-254934/) | Вопросы, отчет, поисковые выдачи, настройки, 24 журнала и ручные оценки |
@@ -64,7 +64,7 @@ test -f .env || cp .env.example .env
 
 ### Корпус и индексы
 
-Для воспроизведения используйте готовый Markdown из corpus/docs/ от 30 ноября 2026 года. При наличии исходных HTML в corpus/html/ его можно пересобрать первой командой. Вторая команда скачивает актуальные страницы ветки 17 и обновляет локальный снимок и дату. Для восстановления именно сохраненного эксперимента ее следует пропустить.
+Для воспроизведения используйте готовый Markdown из corpus/docs/ от 30 ноября 2026 года или пересоберите его из приложенных HTML. Для эксперимента на актуальных страницах ветки 17 запустите вторую команду. Она записывает исходные ответы сервера в corpus/html/ и обновляет Markdown и манифест.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.prepare_corpus --html-dir corpus/html --date 2026-11-30
@@ -75,18 +75,19 @@ test -f .env || cp .env.example .env
 .\.venv\Scripts\python.exe -m scripts.build_indexes
 ```
 
-Сборка сохраняет indexes/vectors.npz, [выдачи обоих разбиений](report/retrieval_comparison.json) и [офлайн-выдачу на 12 вопросах](report/offline_retrieval.json). BM25 создается в памяти из выбранных фрагментов. Доступ к серверу генерации для этих шагов не нужен.
+Сборка сохраняет векторы E5 и статистики BM25 для обоих разбиений в indexes/vectors.npz. При запуске ассистент загружает готовые индексы. Если архив создан до добавления BM25, пересоберите его этой командой. Индексация выполняется локально. [Выдачи обоих разбиений](report/retrieval_comparison.json) · [Офлайн-выдача на 12 вопросах](report/offline_retrieval.json)
 
 ### Два режима на одном вопросе и контрольный прогон
 
-Первая команда запускает гибридный базовый и агентский режимы на q10 и использует LLM для дополнительной автоматической оценки вне замера ответа. Вторая воспроизводит дополнительный гибридный эксперимент на 12 вопросах. Оба вызова требуют токен и доступ к LiteLLM. Для каждого вызова нужен новый выходной каталог.
+Первая команда запускает векторный базовый и агентский режимы на q10 и использует LLM для дополнительной автоматической оценки вне замера ответа. Вторая запускает сравнение на всех 12 вопросах для ручной оценки. Третья включает гибридную базу на q10. Для всех команд нужны токен, доступ к LiteLLM и новый выходной каталог.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.run_evaluation --question q10 --output report/runs/check-q10
-.\.venv\Scripts\python.exe -m scripts.run_evaluation --final --output report/runs/reproduction-hybrid
+.\.venv\Scripts\python.exe -m scripts.run_evaluation --final --output report/runs/reproduction-vector
+.\.venv\Scripts\python.exe -m scripts.run_evaluation --question q10 --hybrid --output report/runs/check-q10-hybrid
 ```
 
-Журналы сохраняются по одному JSON на вопрос и режим, рядом с settings.json и summary.json. Режим --final фиксирует копию вопросов, прогревает энкодер и применяет sections, k=5, общий предел в пять фрагментов и 8000 символов. Сравнение с базой из задания запускается через ноутбук.
+Журналы сохраняются по одному JSON на вопрос и режим, рядом с settings.json и summary.json. Режим --final фиксирует копию вопросов и прогревает энкодер перед замерами. На сохраненном корпусе используется разбиение sections, k=5 и общий предел в пять фрагментов и 8000 символов.
 
 ### Тесты
 
