@@ -18,7 +18,6 @@ from src.retrieval import ENCODER, INDEX_DIR, INDEX_FILE, ROOT, VECTOR_K, Corpus
 from src.tools import make_tools
 
 REPORT = ROOT / "report"
-MODES = {"baseline": run_baseline, "agent": run_agent}
 
 
 def save(path, value):
@@ -30,14 +29,17 @@ def final_metrics(rows, tool_names):
     tools = Counter(dict.fromkeys(tool_names, 0))
     tools.update(event["name"] for event in events if event["step"] == "tool_call")
     validations = Counter(row["validation"] for row in rows)
-    retrieval_calls = sum(event["step"] == "retrieval" for event in events)
+    retrieval_calls = Counter(event["method"] for event in events if event["step"] == "retrieval")
     return {
         "validation_results": dict(validations),
         "validation_errors": sum(validations[key] for key in ("invalid_json", "invalid_schema", "unknown_source_ids")),
         "llm_calls_by_phase": dict(Counter(event["phase"] for event in events if event["step"] == "llm_call")),
         "total_tool_calls": sum(tools.values()),
         "tool_calls_by_name": dict(tools),
-        "direct_retrieval_calls": {"search_docs": retrieval_calls, "search_fulltext": retrieval_calls},
+        "direct_retrieval_calls": {
+            "search_docs": retrieval_calls["vector"] + retrieval_calls["weighted_rrf"],
+            "search_fulltext": retrieval_calls["weighted_rrf"],
+        },
     }
 
 
@@ -45,6 +47,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--question", action="append", metavar="ID", help="ID вопроса. Можно указать несколько раз.")
     parser.add_argument("--final", action="store_true", help="Финальный прогон на всех 12 вопросах с проверкой модели.")
+    parser.add_argument("--hybrid", action="store_true", help="Использовать гибридную базу E5 + BM25 (RRF).")
     parser.add_argument(
         "--output", type=Path, metavar="КАТАЛОГ",
         help="Новый каталог для результатов прогона.",
@@ -71,9 +74,14 @@ def main():
         parser.exit(2, f"{error}\n")
     judge = None if args.final else partial(judge_facts, llm)
     retrieval = Retrieval.selected(corpus)
-    modes = MODES
+    max_rounds, max_tools = 4, 8
+    modes = {
+        "baseline": partial(run_baseline, hybrid=args.hybrid),
+        "agent": partial(run_agent, fixed_k=True, max_rounds=max_rounds, max_tools=max_tools),
+    }
     settings = {
         "model": os.getenv("MODEL_NAME", DEFAULT_MODEL),
+        "baseline_retrieval": "hybrid" if args.hybrid else "vector",
         "context_budget_chars": CONTEXT_BUDGET,
         "corpus_fingerprint": corpus.fingerprint,
         "strategy": retrieval.strategy,
@@ -88,8 +96,6 @@ def main():
             parser.exit(2, f"Проверка модели завершилась ошибкой ({type(error).__name__}). Проверьте .env и доступ к серверу.\n")
         print("Проверка модели пройдена. Загружается векторный энкодер.", flush=True)
         retrieval.search_docs("PostgreSQL B-tree", k=VECTOR_K)
-        max_rounds, max_tools = 4, 8
-        modes = {**MODES, "agent": partial(run_agent, fixed_k=True, max_rounds=max_rounds, max_tools=max_tools)}
         settings.update(
             run_type="final", k=VECTOR_K, max_context_chunks=VECTOR_K, encoder=ENCODER,
             vector_index_sha256=hashlib.sha256((INDEX_DIR / INDEX_FILE).read_bytes()).hexdigest(),

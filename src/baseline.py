@@ -6,11 +6,16 @@ from .journal import Journal
 from .retrieval import VECTOR_K
 
 
-def run_baseline(llm, retrieval, question, *, budget=CONTEXT_BUDGET, journal=None):
+def run_baseline(llm, retrieval, question, *, budget=CONTEXT_BUDGET, journal=None, hybrid=False):
     started = perf_counter()
     journal = journal if journal is not None else Journal(echo=False)
     journal.log("request", mode="baseline", question=question)
     vector = retrieval.search_docs(question, k=VECTOR_K)
+    if not hybrid:
+        journal.log("retrieval", method="vector", k=VECTOR_K,
+                    hits=[{**chunk.source(), "score": score} for chunk, score in vector])
+        return answer_question(llm, question, (chunk for chunk, _ in vector), budget, journal, started)
+
     fulltext = retrieval.search_fulltext(question, k=VECTOR_K)
     # Reciprocal Rank Fusion придает больший вес многоязычному поиску
     scores = defaultdict(float)

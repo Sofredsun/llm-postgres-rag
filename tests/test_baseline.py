@@ -13,8 +13,19 @@ from src.chains import CONTEXT_BUDGET
     ('{"answer":"Индекс выдает строки по порядку.","source_ids":[],"status":"answered"}', "invalid_schema"),
     ('{"answer":"Индекс выдает строки по порядку.","source_ids":["fake-id"],"status":"answered"}', "unknown_source_ids"),
 ])
-def test_baseline_calls_model_once_even_on_validation_error(retrieval, payload, validation):
+def test_baseline_calls_model_once_even_on_validation_error(retrieval, payload, validation, monkeypatch):
     prompts = []
+    calls = []
+
+    def search(query, k):
+        calls.append((query, k))
+        return [(retrieval.chunks[0], 1.0)]
+
+    def unexpected_fulltext(*args, **kwargs):
+        pytest.fail("Векторная база не вызывает BM25.")
+
+    monkeypatch.setattr(retrieval, "search_docs", search)
+    monkeypatch.setattr(retrieval, "search_fulltext", unexpected_fulltext)
 
     def reply(prompt):
         prompts.append(prompt)
@@ -29,7 +40,9 @@ def test_baseline_calls_model_once_even_on_validation_error(retrieval, payload, 
     assert result.context_chars <= CONTEXT_BUDGET
     assert result.context
     search = next(event for event in result.events if event["step"] == "retrieval")
-    assert search["vector_ids"] and search["bm25_ids"]
+    assert calls == [(question, 5)]
+    assert search["method"] == "vector"
+    assert search["hits"][0]["id"] == retrieval.chunks[0].id
 
 
 def test_empty_retrieval_returns_insufficient_context_without_model(retrieval, monkeypatch):
