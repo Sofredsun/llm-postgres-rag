@@ -1,0 +1,91 @@
+{
+  "baseline": {
+    "questions": 12,
+    "valid": 12,
+    "json_valid": 12,
+    "json_received": 12,
+    "model_errors": 0,
+    "correct_status": 12,
+    "status_matching_reference_context": 9,
+    "context_evidence_recall": 0.8333333333333334,
+    "citation_precision": 0.7058823529411765,
+    "citation_recall": 0.8333333333333334,
+    "median_seconds": 1.8159999999999998,
+    "median_llm_calls": 1.0,
+    "total_llm_calls": 12,
+    "median_tool_calls": 0.0,
+    "facts_total": 22,
+    "facts_assessed": 0,
+    "facts_correct": null,
+    "factual_completeness": {
+      "not_assessed": 9
+    },
+    "missing_data_assessed": 0,
+    "missing_data_explained": null,
+    "judge_errors": 0,
+    "validation_results": {
+      "ok": 12
+    },
+    "validation_errors": 0,
+    "llm_calls_by_phase": {
+      "answer": 12
+    },
+    "total_tool_calls": 0,
+    "tool_calls_by_name": {
+      "search_docs": 0,
+      "search_fulltext": 0,
+      "grep_corpus": 0,
+      "list_dir": 0,
+      "read_file": 0
+    },
+    "direct_retrieval_calls": {
+      "search_docs": 12,
+      "search_fulltext": 0
+    }
+  },
+  "agent": {
+    "questions": 12,
+    "valid": 12,
+    "json_valid": 12,
+    "json_received": 12,
+    "model_errors": 0,
+    "correct_status": 10,
+    "status_matching_reference_context": 11,
+    "context_evidence_recall": 0.8333333333333334,
+    "citation_precision": 0.9230769230769231,
+    "citation_recall": 0.8333333333333334,
+    "median_seconds": 4.925549999999999,
+    "median_llm_calls": 5.0,
+    "total_llm_calls": 60,
+    "median_tool_calls": 5.0,
+    "facts_total": 22,
+    "facts_assessed": 0,
+    "facts_correct": null,
+    "factual_completeness": {
+      "not_assessed": 9
+    },
+    "missing_data_assessed": 0,
+    "missing_data_explained": null,
+    "judge_errors": 0,
+    "validation_results": {
+      "ok": 12
+    },
+    "validation_errors": 0,
+    "llm_calls_by_phase": {
+      "planning": 48,
+      "answer": 12
+    },
+    "total_tool_calls": 73,
+    "tool_calls_by_name": {
+      "search_docs": 19,
+      "search_fulltext": 8,
+      "grep_corpus": 22,
+      "list_dir": 2,
+      "read_file": 22
+    },
+    "direct_retrieval_calls": {
+      "search_docs": 0,
+      "search_fulltext": 0
+    }
+  }
+}

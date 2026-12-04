@@ -1,0 +1,170 @@
+{
+  "question": "Сколько байтов сейчас занимает индекс BRIN orders_created_at_brin в моей учебной базе?",
+  "answer": {
+    "answer": "Предоставленные фрагменты документации не содержат информации о текущем размере индекса orders_created_at_brin в вашей базе данных, так как они описывают общие принципы работы BRIN-индексов и использование команды EXPLAIN, но не предоставляют конкретных данных о состоянии вашей учебной базы.",
+    "source_ids": [],
+    "status": "insufficient_context"
+  },
+  "raw": "{\n  \"answer\": \"Предоставленные фрагменты документации не содержат информации о текущем размере индекса orders_created_at_brin в вашей базе данных, так как они описывают общие принципы работы BRIN-индексов и использование команды EXPLAIN, но не предоставляют конкретных данных о состоянии вашей учебной базы.\",\n  \"source_ids\": [],\n  \"status\": \"insufficient_context\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-types.md:L90-L100",
+      "path": "indexes/indexes-types.md",
+      "start": 90,
+      "end": 100,
+      "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BRIN",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-TYPES-BRIN\"></a>\n\n## 11.2.6. BRIN\n\nBRIN indexes (a shorthand for Block Range INdexes) store summaries about the values stored in consecutive physical block ranges of a table. Thus, they are most effective for columns whose values are well-correlated with the physical order of the table rows. Like GiST, SP-GiST and GIN, BRIN can support many different indexing strategies, and the particular operators with which a BRIN index can be used vary depending on the indexing strategy. For data types that have a linear sort order, the indexed data corresponds to the minimum and maximum values of the values in the column for each block range. This supports indexed queries using these operators:\n\n```text\n<   <=   =   >=   >\n```\n\nThe BRIN operator classes included in the standard distribution are documented in [Table 64.4](https://www.postgresql.org/docs/17/brin.html#BRIN-BUILTIN-OPCLASSES-TABLE). For more information see [Section 64.5](https://www.postgresql.org/docs/17/brin.html)."
+    },
+    {
+      "id": "query-plans/using-explain.md:L457-L481",
+      "path": "query-plans/using-explain.md",
+      "start": 457,
+      "end": 481,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN (ANALYZE, BUFFERS) SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​--------------------------------------------------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244) (actual time=0.105..0.114 rows=10 loops=1)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   Heap Blocks: exact=10\n   Buffers: shared hit=14 read=3\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0) (actual time=0.100..0.101 rows=0 loops=1)\n         Buffers: shared hit=4 read=3\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.027..0.027 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n               Buffers: shared hit=2\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0) (actual time=0.070..0.070 rows=999 loops=1)\n               Index Cond: (unique2 > 9000)\n               Buffers: shared hit=2 read=3\n Planning:\n   Buffers: shared hit=3\n Planning Time: 0.162 ms\n Execution Time: 0.143 ms\n```\n\nThe numbers provided by `BUFFERS` help to identify which parts of the query are the most I/O-intensive.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    },
+    {
+      "id": "indexes/indexes-types.md:L6-L15",
+      "path": "indexes/indexes-types.md",
+      "start": 6,
+      "end": 15,
+      "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-TYPES\"></a>\n\n# 11.2. Index Types\n\nPostgreSQL provides several index types: B-tree, Hash, GiST, SP-GiST, GIN, BRIN, and the extension [bloom](https://www.postgresql.org/docs/17/bloom.html). Each index type uses a different algorithm that is best suited to different types of indexable clauses. By default, the [`CREATE INDEX`](https://www.postgresql.org/docs/17/sql-createindex.html) command creates B-tree indexes, which fit the most common situations. The other index types are selected by writing the keyword `USING` followed by the index type name. For example, to create a Hash index:\n\n```sql\nCREATE INDEX name ON table USING HASH (column);\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L184-L203",
+      "path": "query-plans/using-explain.md",
+      "start": 184,
+      "end": 203,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "This is the same query as above, but we added a `LIMIT` so that not all the rows need be retrieved, and the planner changed its mind about what to do. Notice that the total cost and row count of the Index Scan node are shown as if it were run to completion. However, the Limit node is expected to stop after retrieving only a fifth of those rows, so its total cost is only a fifth as much, and that's the actual estimated cost of the query. This plan is preferred over adding a Limit node to the previous plan because the Limit could not avoid paying the startup cost of the bitmap scan, so the total cost would be something over 25 units with that approach.\n\nLet's try joining two tables, using the columns we have been discussing:\n\n```text\nEXPLAIN SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 10 AND t1.unique2 = t2.unique2;\n\n                                      QUERY PLAN\n-------------------------------------------------------------------​-------------------\n Nested Loop  (cost=4.65..118.50 rows=10 width=488)\n   ->  Bitmap Heap Scan on tenk1 t1  (cost=4.36..39.38 rows=10 width=244)\n         Recheck Cond: (unique1 < 10)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..4.36 rows=10 width=0)\n               Index Cond: (unique1 < 10)\n   ->  Index Scan using tenk2_unique2 on tenk2 t2  (cost=0.29..7.90 rows=1 width=244)\n         Index Cond: (unique2 = t1.unique2)\n```\n"
+    }
+  ],
+  "context_chars": 6355,
+  "elapsed_s": 1.0194,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Сколько байтов сейчас занимает индекс BRIN orders_created_at_brin в моей учебной базе?"
+    },
+    {
+      "t": 0.04,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "indexes/indexes-types.md:L90-L100",
+          "path": "indexes/indexes-types.md",
+          "start": 90,
+          "end": 100,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BRIN",
+          "source_type": "postgresql_documentation",
+          "score": 0.8342007398605347
+        },
+        {
+          "id": "query-plans/using-explain.md:L457-L481",
+          "path": "query-plans/using-explain.md",
+          "start": 457,
+          "end": 481,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.7920436859130859
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.7884496450424194
+        },
+        {
+          "id": "indexes/indexes-types.md:L6-L15",
+          "path": "indexes/indexes-types.md",
+          "start": 6,
+          "end": 15,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES",
+          "source_type": "postgresql_documentation",
+          "score": 0.785529375076294
+        },
+        {
+          "id": "query-plans/using-explain.md:L184-L203",
+          "path": "query-plans/using-explain.md",
+          "start": 184,
+          "end": 203,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.784957766532898
+        }
+      ]
+    },
+    {
+      "t": 0.041,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-types.md:L90-L100",
+        "query-plans/using-explain.md:L457-L481",
+        "query-plans/using-explain.md:L155-L183",
+        "indexes/indexes-types.md:L6-L15",
+        "query-plans/using-explain.md:L184-L203"
+      ],
+      "chars": 6355,
+      "budget": 8000
+    },
+    {
+      "t": 0.041,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.019,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [],
+  "id": "q08",
+  "type": "unanswerable",
+  "reference_facts": [],
+  "reference_passages": [],
+  "missing_data": "Нужен текущий замер размера конкретного индекса orders_created_at_brin в учебной базе, в байтах.",
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "insufficient_context",
+    "expected_status": "insufficient_context",
+    "status_correct": true,
+    "reference_context_status": "insufficient_context",
+    "status_matches_reference_context": true,
+    "evidence_total": 0,
+    "evidence_in_context": 0,
+    "evidence_cited": 0,
+    "citations": 0,
+    "relevant_citations": 0,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

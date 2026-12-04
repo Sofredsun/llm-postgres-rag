@@ -1,0 +1,407 @@
+{
+  "question": "Допускает ли уникальный индекс PostgreSQL несколько значений NULL по умолчанию и что меняет NULLS NOT DISTINCT?",
+  "answer": {
+    "answer": "По умолчанию уникальный индекс PostgreSQL допускает несколько значений NULL, так как значения NULL не считаются равными. Опция NULLS NOT DISTINCT изменяет это поведение, заставляя индекс рассматривать значения NULL как равные, что запрещает наличие более одного NULL в индексируемом столбце.",
+    "source_ids": [
+      "indexes/indexes-unique.md:L6-L21"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"По умолчанию уникальный индекс PostgreSQL допускает несколько значений NULL, так как значения NULL не считаются равными. Опция NULLS NOT DISTINCT изменяет это поведение, заставляя индекс рассматривать значения NULL как равные, что запрещает наличие более одного NULL в индексируемом столбце.\",\n  \"source_ids\": [\n    \"indexes/indexes-unique.md:L6-L21\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-unique.md:L6-L21",
+      "path": "indexes/indexes-unique.md",
+      "start": 6,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-UNIQUE\"></a>\n\n# 11.6. Unique Indexes\n\nIndexes can also be used to enforce uniqueness of a column's value, or the uniqueness of the combined values of more than one column.\n\n```text\nCREATE UNIQUE INDEX name ON table (column [, ...]) [ NULLS [ NOT ] DISTINCT ];\n```\n\nCurrently, only B-tree indexes can be declared unique.\n\nWhen an index is declared unique, multiple table rows with equal indexed values are not allowed. By default, null values in a unique column are not considered equal, allowing multiple nulls in the column. The `NULLS NOT DISTINCT` option modifies this and causes the index to treat nulls as equal. A multicolumn unique index will only reject cases where all indexed columns are equal in multiple rows.\n\nPostgreSQL automatically creates a unique index when a unique constraint or primary key is defined for a table. The index covers the columns that make up the primary key or unique constraint (a multicolumn index, if appropriate), and is the mechanism that enforces the constraint.\n"
+    },
+    {
+      "id": "indexes/indexes-unique.md:L22-L26",
+      "path": "indexes/indexes-unique.md",
+      "start": 22,
+      "end": 26,
+      "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-UNIQUE\"></a>\n\n## Note\n\nThere's no need to manually create indexes on unique columns; doing so would just duplicate the automatically-created index."
+    },
+    {
+      "id": "query-plans/using-explain.md:L316-L347",
+      "path": "query-plans/using-explain.md",
+      "start": 316,
+      "end": 347,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT *\nFROM tenk1 t\nWHERE t.unique1 NOT IN (SELECT o.unique1 FROM onek o);\n\n                                         QUERY PLAN\n-------------------------------------------------------------------​-------------------------\n Seq Scan on tenk1 t  (cost=61.77..531.77 rows=5000 width=244)\n   Filter: (NOT (ANY (unique1 = (hashed SubPlan 1).col1)))\n   SubPlan 1\n     ->  Index Only Scan using onek_unique1 on onek o  (cost=0.28..59.27 rows=1000 width=4)\n(4 rows)\n```\n\nHere, the subplan is run a single time and its output is loaded into an in-memory hash table, which is then probed by the outer `ANY` operator. This requires that the sub-`SELECT` not reference any variables of the outer query, and that the `ANY`'s comparison operator be amenable to hashing.\n\nIf, in addition to not referencing any variables of the outer query, the sub-`SELECT` cannot return more than one row, it may instead be implemented as an initplan:\n\n```text\nEXPLAIN VERBOSE SELECT unique1\nFROM tenk1 t1 WHERE t1.ten = (SELECT (random() * 10)::integer);\n\n                             QUERY PLAN\n------------------------------------------------------------​--------\n Seq Scan on public.tenk1 t1  (cost=0.02..470.02 rows=1000 width=4)\n   Output: t1.unique1\n   Filter: (t1.ten = (InitPlan 1).col1)\n   InitPlan 1\n     ->  Result  (cost=0.00..0.02 rows=1 width=4)\n           Output: ((random() * '10'::double precision))::integer\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L98-L122",
+      "path": "query-plans/using-explain.md",
+      "start": 98,
+      "end": 122,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND stringu1 = 'xxx';\n\n                                  QUERY PLAN\n-------------------------------------------------------------------​-----------\n Bitmap Heap Scan on tenk1  (cost=5.04..225.20 rows=1 width=244)\n   Recheck Cond: (unique1 < 100)\n   Filter: (stringu1 = 'xxx'::name)\n   ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n         Index Cond: (unique1 < 100)\n```\n\nThe added condition `stringu1 = 'xxx'` reduces the output row count estimate, but not the cost because we still have to visit the same set of rows. That's because the `stringu1` clause cannot be applied as an index condition, since this index is only on the `unique1` column. Instead it is applied as a filter on the rows retrieved using the index. Thus the cost has actually gone up slightly to reflect this extra checking.\n\nIn some cases the planner will prefer a “simple” index scan plan:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 = 42;\n\n                                 QUERY PLAN\n-------------------------------------------------------------------​----------\n Index Scan using tenk1_unique1 on tenk1  (cost=0.29..8.30 rows=1 width=244)\n   Index Cond: (unique1 = 42)\n```\n"
+    },
+    {
+      "id": "indexes/indexes-partial.md:L89-L108",
+      "path": "indexes/indexes-partial.md",
+      "start": 89,
+      "end": 108,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "A third possible use for partial indexes does not require the index to be used in queries at all. The idea here is to create a unique index over a subset of a table, as in [Example 11.3](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX3). This enforces uniqueness among the rows that satisfy the index predicate, without constraining those that do not.\n\nExample 11.3. Setting up a Partial Unique Index\n\nSuppose that we have a table describing test outcomes. We wish to ensure that there is only one “successful” entry for a given subject and target combination, but there might be any number of “unsuccessful” entries. Here is one way to do it:\n\n```sql\nCREATE TABLE tests (\n    subject text,\n    target text,\n    success boolean,\n    ...\n);\n\nCREATE UNIQUE INDEX tests_success_constraint ON tests (subject, target)\n    WHERE success;\n```\n\nThis is a particularly efficient approach when there are few successful tests and many unsuccessful ones. It is also possible to allow only one null in a column by creating a unique partial index with an `IS NULL` restriction.\n"
+    }
+  ],
+  "context_chars": 5591,
+  "elapsed_s": 4.3813,
+  "llm_calls": 5,
+  "tool_calls": 5,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Допускает ли уникальный индекс PostgreSQL несколько значений NULL по умолчанию и что меняет NULLS NOT DISTINCT?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.01,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.733,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "unique index NULL values NULLS NOT DISTINCT"
+      },
+      "call_id": "chatcmpl-tool-bf13eced94312554"
+    },
+    {
+      "t": 0.757,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-bf13eced94312554",
+      "ids": [
+        "indexes/indexes-unique.md:L6-L21",
+        "indexes/indexes-unique.md:L22-L26",
+        "query-plans/using-explain.md:L316-L347",
+        "query-plans/using-explain.md:L98-L122",
+        "indexes/indexes-partial.md:L89-L108"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-unique.md:L6-L21",
+          "path": "indexes/indexes-unique.md",
+          "start": 6,
+          "end": 21,
+          "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8755
+        },
+        {
+          "id": "indexes/indexes-unique.md:L22-L26",
+          "path": "indexes/indexes-unique.md",
+          "start": 22,
+          "end": 26,
+          "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8502
+        },
+        {
+          "id": "query-plans/using-explain.md:L316-L347",
+          "path": "query-plans/using-explain.md",
+          "start": 316,
+          "end": 347,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8495
+        },
+        {
+          "id": "query-plans/using-explain.md:L98-L122",
+          "path": "query-plans/using-explain.md",
+          "start": 98,
+          "end": 122,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8483
+        },
+        {
+          "id": "indexes/indexes-partial.md:L89-L108",
+          "path": "indexes/indexes-partial.md",
+          "start": 89,
+          "end": 108,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8469
+        }
+      ]
+    },
+    {
+      "t": 0.757,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_fulltext",
+      "args": {
+        "query": "unique index NULLS NOT DISTINCT multiple NULL"
+      },
+      "call_id": "chatcmpl-tool-ab64b2f3f5937f74"
+    },
+    {
+      "t": 0.758,
+      "step": "tool_result",
+      "name": "search_fulltext",
+      "call_id": "chatcmpl-tool-ab64b2f3f5937f74",
+      "ids": [
+        "indexes/indexes-unique.md:L6-L21",
+        "indexes/indexes-partial.md:L89-L108",
+        "indexes/indexes-multicolumn.md:L36-L43",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-types.md:L16-L31"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-unique.md:L6-L21",
+          "path": "indexes/indexes-unique.md",
+          "start": 6,
+          "end": 21,
+          "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+          "source_type": "postgresql_documentation",
+          "score": 25.8094
+        },
+        {
+          "id": "indexes/indexes-partial.md:L89-L108",
+          "path": "indexes/indexes-partial.md",
+          "start": 89,
+          "end": 108,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 11.2942
+        },
+        {
+          "id": "indexes/indexes-multicolumn.md:L36-L43",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 36,
+          "end": 43,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 9.2983
+        },
+        {
+          "id": "indexes/indexes-ordering.md:L14-L24",
+          "path": "indexes/indexes-ordering.md",
+          "start": 14,
+          "end": 24,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 8.6687
+        },
+        {
+          "id": "indexes/indexes-types.md:L16-L31",
+          "path": "indexes/indexes-types.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+          "source_type": "postgresql_documentation",
+          "score": 6.7904
+        }
+      ]
+    },
+    {
+      "t": 0.758,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.734,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-unique.md",
+        "start": 1,
+        "end": 40
+      },
+      "call_id": "chatcmpl-tool-a32a1e4c3d5382b1"
+    },
+    {
+      "t": 1.736,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-a32a1e4c3d5382b1",
+      "ids": [
+        "indexes/indexes-unique.md:L6-L21",
+        "indexes/indexes-unique.md:L22-L26"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.736,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.686,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "NULLS NOT DISTINCT",
+        "limit": 5
+      },
+      "call_id": "chatcmpl-tool-ad9a2ae31b3fb761"
+    },
+    {
+      "t": 2.689,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-ad9a2ae31b3fb761",
+      "ids": [
+        "indexes/indexes-unique.md:L6-L21"
+      ],
+      "error": null,
+      "matches": [
+        {
+          "path": "indexes/indexes-unique.md",
+          "line": 18,
+          "ids": [
+            "indexes/indexes-unique.md:L6-L21"
+          ]
+        }
+      ]
+    },
+    {
+      "t": 2.689,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 3.221,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "NULLS DISTINCT",
+        "limit": 5
+      },
+      "call_id": "chatcmpl-tool-9795b7ca526e1d5a"
+    },
+    {
+      "t": 3.223,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-9795b7ca526e1d5a",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 3.223,
+      "step": "agent_stop",
+      "reason": "round_limit",
+      "found_ids": [
+        "indexes/indexes-unique.md:L6-L21",
+        "indexes/indexes-unique.md:L22-L26",
+        "query-plans/using-explain.md:L316-L347",
+        "query-plans/using-explain.md:L98-L122",
+        "indexes/indexes-partial.md:L89-L108",
+        "indexes/indexes-multicolumn.md:L36-L43",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-types.md:L16-L31"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 3.223,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-unique.md:L6-L21",
+        "indexes/indexes-unique.md:L22-L26",
+        "query-plans/using-explain.md:L316-L347",
+        "query-plans/using-explain.md:L98-L122",
+        "indexes/indexes-partial.md:L89-L108"
+      ],
+      "chars": 5591,
+      "budget": 8000
+    },
+    {
+      "t": 3.223,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.381,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-unique.md:L6-L21",
+      "path": "indexes/indexes-unique.md",
+      "start": 6,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-unique.html#INDEXES-UNIQUE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-UNIQUE\"></a>\n\n# 11.6. Unique Indexes\n\nIndexes can also be used to enforce uniqueness of a column's value, or the uniqueness of the combined values of more than one column.\n\n```text\nCREATE UNIQUE INDEX name ON table (column [, ...]) [ NULLS [ NOT ] DISTINCT ];\n```\n\nCurrently, only B-tree indexes can be declared unique.\n\nWhen an index is declared unique, multiple table rows with equal indexed values are not allowed. By default, null values in a unique column are not considered equal, allowing multiple nulls in the column. The `NULLS NOT DISTINCT` option modifies this and causes the index to treat nulls as equal. A multicolumn unique index will only reject cases where all indexed columns are equal in multiple rows.\n\nPostgreSQL automatically creates a unique index when a unique constraint or primary key is defined for a table. The index covers the columns that make up the primary key or unique constraint (a multicolumn index, if appropriate), and is the mechanism that enforces the constraint.\n"
+    }
+  ],
+  "id": "q04",
+  "type": "direct",
+  "reference_facts": [
+    "По умолчанию значения NULL не считаются равными, поэтому уникальный индекс допускает несколько NULL.",
+    "При NULLS NOT DISTINCT значения NULL считаются равными при проверке уникальности."
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-unique.md",
+      "start": 18,
+      "end": 18,
+      "url": "https://www.postgresql.org/docs/17/indexes-unique.html",
+      "excerpt": "null values in a unique column are not considered equal",
+      "text": "When an index is declared unique, multiple table rows with equal indexed values are not allowed. By default, null values in a unique column are not considered equal, allowing multiple nulls in the column. The `NULLS NOT DISTINCT` option modifies this and causes the index to treat nulls as equal. A multicolumn unique index will only reject cases where all indexed columns are equal in multiple rows."
+    },
+    {
+      "path": "indexes/indexes-unique.md",
+      "start": 18,
+      "end": 18,
+      "url": "https://www.postgresql.org/docs/17/indexes-unique.html",
+      "excerpt": "causes the index to treat nulls as equal",
+      "text": "When an index is declared unique, multiple table rows with equal indexed values are not allowed. By default, null values in a unique column are not considered equal, allowing multiple nulls in the column. The `NULLS NOT DISTINCT` option modifies this and causes the index to treat nulls as equal. A multicolumn unique index will only reject cases where all indexed columns are equal in multiple rows."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 1,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 1,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

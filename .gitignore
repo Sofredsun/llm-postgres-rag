@@ -12,5 +12,9 @@ corpus/html/
 !/report/runs/final-postgres-rag/*.json
 !/report/runs/final-postgres-rag/review.md
 !/report/runs/final-postgres-rag/review-summary.md
+!/report/runs/vector-20261204-153628-254934/
+/report/runs/vector-20261204-153628-254934/*
+!/report/runs/vector-20261204-153628-254934/*.json
+!/report/runs/vector-20261204-153628-254934/review.md
 *.zip
 .idea/

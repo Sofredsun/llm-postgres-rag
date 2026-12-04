@@ -1,0 +1,476 @@
+{
+  "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?",
+  "answer": {
+    "answer": "Предоставленные фрагменты документации не содержат информации о конкретном сервере, таблице 'orders' или выполнении конкретного запроса 'SELECT * FROM orders WHERE customer_id = 7 OR status = \"new\"'. Документация описывает общие принципы работы планировщика PostgreSQL и типы узлов сканирования (Seq Scan, Index Scan, Bitmap Index Scan), но не содержит данных о фактическом плане для указанного запроса.",
+    "source_ids": [],
+    "status": "insufficient_context"
+  },
+  "raw": "{\n  \"answer\": \"Предоставленные фрагменты документации не содержат информации о конкретном сервере, таблице 'orders' или выполнении конкретного запроса 'SELECT * FROM orders WHERE customer_id = 7 OR status = \\\"new\\\"'. Документация описывает общие принципы работы планировщика PostgreSQL и типы узлов сканирования (Seq Scan, Index Scan, Bitmap Index Scan), но не содержит данных о фактическом плане для указанного запроса.\",\n  \"source_ids\": [],\n  \"status\": \"insufficient_context\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "query-plans/using-explain.md:L79-L97",
+      "path": "query-plans/using-explain.md",
+      "start": 79,
+      "end": 97,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "The actual number of rows this query would select is 7000, but the `rows` estimate is only approximate. If you try to duplicate this experiment, you may well get a slightly different estimate; moreover, it can change after each `ANALYZE` command, because the statistics produced by `ANALYZE` are taken from a randomized sample of the table.\n\nNow, let's make the condition more restrictive:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100;\n\n                                  QUERY PLAN\n-------------------------------------------------------------------​-----------\n Bitmap Heap Scan on tenk1  (cost=5.06..224.98 rows=100 width=244)\n   Recheck Cond: (unique1 < 100)\n   ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n         Index Cond: (unique1 < 100)\n```\n\nHere the planner has decided to use a two-step plan: the child plan node visits an index to find the locations of rows matching the index condition, and then the upper plan node actually fetches those rows from the table itself. Fetching rows separately is much more expensive than reading them sequentially, but because not all the pages of the table have to be visited, this is still cheaper than a sequential scan. (The reason for using two plan levels is that the upper plan node sorts the row locations identified by the index into physical order before reading them, to minimize the cost of separate fetches. The “bitmap” mentioned in the node names is the mechanism that does the sorting.)\n\nNow let's add another condition to the `WHERE` clause:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L16-L31",
+      "path": "query-plans/using-explain.md",
+      "start": 16,
+      "end": 31,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"USING-EXPLAIN-BASICS\"></a>\n\n## 14.1.1. `EXPLAIN` Basics\n\nThe structure of a query plan is a tree of plan nodes. Nodes at the bottom level of the tree are scan nodes: they return raw rows from a table. There are different types of scan nodes for different table access methods: sequential scans, index scans, and bitmap index scans. There are also non-table row sources, such as `VALUES` clauses and set-returning functions in `FROM`, which have their own scan node types. If the query requires joining, aggregation, sorting, or other operations on the raw rows, then there will be additional nodes above the scan nodes to perform these operations. Again, there is usually more than one possible way to do these operations, so different node types can appear here too. The output of `EXPLAIN` has one line for each node in the plan tree, showing the basic node type plus the cost estimates that the planner made for the execution of that plan node. Additional lines might appear, indented from the node's summary line, to show additional properties of the node. The very first line (the summary line for the topmost node) has the estimated total execution cost for the plan; it is this number that the planner seeks to minimize.\n\nHere is a trivial example, just to show what the output looks like:\n\n```text\nEXPLAIN SELECT * FROM tenk1;\n\n                         QUERY PLAN\n-------------------------------------------------------------\n Seq Scan on tenk1  (cost=0.00..445.00 rows=10000 width=244)\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L204-L207",
+      "path": "query-plans/using-explain.md",
+      "start": 204,
+      "end": 207,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "In this plan, we have a nested-loop join node with two table scans as inputs, or children. The indentation of the node summary lines reflects the plan tree structure. The join's first, or “outer”, child is a bitmap scan similar to those we saw before. Its cost and row count are the same as we'd get from `SELECT ... WHERE unique1 < 10` because we are applying the `WHERE` clause `unique1 < 10` at that node. The `t1.unique2 = t2.unique2` clause is not relevant yet, so it doesn't affect the row count of the outer scan. The nested-loop join node will run its second, or “inner” child once for each row obtained from the outer child. Column values from the current outer row can be plugged into the inner scan; here, the `t1.unique2` value from the outer row is available, so we get a plan and costs similar to what we saw above for a simple `` SELECT ... WHERE t2.unique2 = `constant` `` case. (The estimated cost is actually a bit lower than what was seen above, as a result of caching that's expected to occur during the repeated index scans on `t2`.) The costs of the loop node are then set on the basis of the cost of the outer scan, plus one repetition of the inner scan for each outer row (10 * 7.90, here), plus a little CPU time for join processing.\n\nIn this example the join's output row count is the same as the product of the two scans' row counts, but that's not true in all cases because there can be additional `WHERE` clauses that mention both tables and so can only be applied at the join point, not to either input scan. Here's an example:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L375-L380",
+      "path": "query-plans/using-explain.md",
+      "start": 375,
+      "end": 380,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Note that the “actual time” values are in milliseconds of real time, whereas the `cost` estimates are expressed in arbitrary units; so they are unlikely to match up. The thing that's usually most important to look for is whether the estimated row counts are reasonably close to reality. In this example the estimates were all dead-on, but that's quite unusual in practice.\n\nIn some query plans, it is possible for a subplan node to be executed more than once. For example, the inner index scan will be executed once per outer row in the above nested-loop plan. In such cases, the `loops` value reports the total number of executions of the node, and the actual time and rows values shown are averages per-execution. This is done to make the numbers comparable with the way that the cost estimates are shown. Multiply by the `loops` value to get the total time actually spent in the node. In the above example, we spent a total of 0.030 milliseconds executing the index scans on `tenk2`.\n\nIn some cases `EXPLAIN ANALYZE` shows additional execution statistics beyond the plan node execution times and row counts. For example, Sort and Hash nodes provide extra information:\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L22-L25",
+      "path": "indexes/indexes-examine.md",
+      "start": 22,
+      "end": 25,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- When indexes are not used, it can be useful for testing to force their use. There are run-time parameters that can turn off various plan types (see [Section 19.7.1](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-ENABLE)). For instance, turning off sequential scans (`enable_seqscan`) and nested-loop joins (`enable_nestloop`), which are the most basic plans, will force the system to use a different plan. If the system still chooses a sequential scan or nested-loop join then there is probably a more fundamental reason why the index is not being used; for example, the query condition does not match the index. (What kind of query can use what kind of index is explained in the previous sections.)\n\n- If forcing index usage does use the index, then there are two possibilities: Either the system is right and using the index is indeed not appropriate, or the cost estimates of the query plans are not reflecting reality. So you should time your query with and without indexes. The `EXPLAIN ANALYZE` command can be useful here.\n"
+    }
+  ],
+  "context_chars": 7556,
+  "elapsed_s": 4.9254,
+  "llm_calls": 5,
+  "tool_calls": 8,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.01,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 1.016,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "EXPLAIN plan scan node choice OR condition index scan sequential scan"
+      },
+      "call_id": "chatcmpl-tool-abc5d19df1911647"
+    },
+    {
+      "t": 1.049,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-abc5d19df1911647",
+      "ids": [
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L16-L31",
+        "query-plans/using-explain.md:L204-L207",
+        "query-plans/using-explain.md:L375-L380",
+        "indexes/indexes-examine.md:L22-L25"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L79-L97",
+          "path": "query-plans/using-explain.md",
+          "start": 79,
+          "end": 97,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8759
+        },
+        {
+          "id": "query-plans/using-explain.md:L16-L31",
+          "path": "query-plans/using-explain.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8757
+        },
+        {
+          "id": "query-plans/using-explain.md:L204-L207",
+          "path": "query-plans/using-explain.md",
+          "start": 204,
+          "end": 207,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8721
+        },
+        {
+          "id": "query-plans/using-explain.md:L375-L380",
+          "path": "query-plans/using-explain.md",
+          "start": 375,
+          "end": 380,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8685
+        },
+        {
+          "id": "indexes/indexes-examine.md:L22-L25",
+          "path": "indexes/indexes-examine.md",
+          "start": 22,
+          "end": 25,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8671
+        }
+      ]
+    },
+    {
+      "t": 1.049,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_fulltext",
+      "args": {
+        "query": "university server orders customer_id status new"
+      },
+      "call_id": "chatcmpl-tool-9ebe3f0f6d07a042"
+    },
+    {
+      "t": 1.05,
+      "step": "tool_result",
+      "name": "search_fulltext",
+      "call_id": "chatcmpl-tool-9ebe3f0f6d07a042",
+      "ids": [
+        "indexes/indexes-partial.md:L58-L86",
+        "indexes/indexes-examine.md:L6-L13",
+        "query-plans/using-explain.md:L503-L506",
+        "indexes/indexes-partial.md:L28-L57",
+        "indexes/indexes-partial.md:L6-L27"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-partial.md:L58-L86",
+          "path": "indexes/indexes-partial.md",
+          "start": 58,
+          "end": 86,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 7.4451
+        },
+        {
+          "id": "indexes/indexes-examine.md:L6-L13",
+          "path": "indexes/indexes-examine.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 3.7571
+        },
+        {
+          "id": "query-plans/using-explain.md:L503-L506",
+          "path": "query-plans/using-explain.md",
+          "start": 503,
+          "end": 506,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 3.6229
+        },
+        {
+          "id": "indexes/indexes-partial.md:L28-L57",
+          "path": "indexes/indexes-partial.md",
+          "start": 28,
+          "end": 57,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 3.0252
+        },
+        {
+          "id": "indexes/indexes-partial.md:L6-L27",
+          "path": "indexes/indexes-partial.md",
+          "start": 6,
+          "end": 27,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 2.9721
+        }
+      ]
+    },
+    {
+      "t": 1.05,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.983,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "university"
+      },
+      "call_id": "chatcmpl-tool-98258985d6faa24f"
+    },
+    {
+      "t": 1.984,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-98258985d6faa24f",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 1.984,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "customer_id"
+      },
+      "call_id": "chatcmpl-tool-bdeca85560039328"
+    },
+    {
+      "t": 1.985,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-bdeca85560039328",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 1.985,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.958,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "orders"
+      },
+      "call_id": "chatcmpl-tool-bab579df608ae8a3"
+    },
+    {
+      "t": 2.959,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-bab579df608ae8a3",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L32-L33",
+        "indexes/indexes-partial.md:L58-L86"
+      ],
+      "error": null,
+      "matches": [
+        {
+          "path": "indexes/indexes-index-only-scans.md",
+          "line": 32,
+          "ids": [
+            "indexes/indexes-index-only-scans.md:L32-L33"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 58,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 61,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 68,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 74,
+          "ids": [
+            "indexes/indexes-partial.md:L58-L86"
+          ]
+        }
+      ]
+    },
+    {
+      "t": 2.959,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "status = 'new'"
+      },
+      "call_id": "chatcmpl-tool-b479d82fcd2d94ad"
+    },
+    {
+      "t": 2.96,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-b479d82fcd2d94ad",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 2.96,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 3.745,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "server"
+      },
+      "call_id": "chatcmpl-tool-b7d44f3782db20c4"
+    },
+    {
+      "t": 3.747,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-b7d44f3782db20c4",
+      "ids": [
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-partial.md:L6-L27"
+      ],
+      "error": null,
+      "matches": [
+        {
+          "path": "indexes/indexes-examine.md",
+          "line": 10,
+          "ids": [
+            "indexes/indexes-examine.md:L6-L13"
+          ]
+        },
+        {
+          "path": "indexes/indexes-partial.md",
+          "line": 16,
+          "ids": [
+            "indexes/indexes-partial.md:L6-L27"
+          ]
+        }
+      ]
+    },
+    {
+      "t": 3.747,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "last execution"
+      },
+      "call_id": "chatcmpl-tool-ba04c961f3f5b666"
+    },
+    {
+      "t": 3.748,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-ba04c961f3f5b666",
+      "ids": [],
+      "error": null,
+      "matches": []
+    },
+    {
+      "t": 3.748,
+      "step": "agent_stop",
+      "reason": "tool_limit",
+      "found_ids": [
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L16-L31",
+        "query-plans/using-explain.md:L204-L207",
+        "query-plans/using-explain.md:L375-L380",
+        "indexes/indexes-examine.md:L22-L25",
+        "indexes/indexes-partial.md:L58-L86",
+        "indexes/indexes-examine.md:L6-L13",
+        "query-plans/using-explain.md:L503-L506",
+        "indexes/indexes-partial.md:L28-L57",
+        "indexes/indexes-partial.md:L6-L27",
+        "indexes/indexes-index-only-scans.md:L32-L33"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 3.748,
+      "step": "context",
+      "ids": [
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L16-L31",
+        "query-plans/using-explain.md:L204-L207",
+        "query-plans/using-explain.md:L375-L380",
+        "indexes/indexes-examine.md:L22-L25"
+      ],
+      "chars": 7556,
+      "budget": 8000
+    },
+    {
+      "t": 3.748,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.925,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [],
+  "id": "q03",
+  "type": "unanswerable",
+  "reference_facts": [],
+  "reference_passages": [],
+  "missing_data": "Нужен фактический план последнего выполнения этого запроса на университетском сервере с именем узла сканирования.",
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "insufficient_context",
+    "expected_status": "insufficient_context",
+    "status_correct": true,
+    "reference_context_status": "insufficient_context",
+    "status_matches_reference_context": true,
+    "evidence_total": 0,
+    "evidence_in_context": 0,
+    "evidence_cited": 0,
+    "citations": 0,
+    "relevant_citations": 0,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "question": "Какой тип индекса PostgreSQL может возвращать строки в порядке ORDER BY x и почему это полезно при LIMIT? Как включить в такой индекс столбец payload, который нужен в SELECT, но не должен входить в ключ?",
+  "answer": {
+    "answer": "Тип индекса, который может возвращать строки в порядке ORDER BY x, — это B-tree. Это полезно при использовании LIMIT, потому что, если есть индекс, соответствующий спецификации ORDER BY, первые n строк могут быть получены напрямую без сканирования остальной части таблицы, в отличие от явного сортирования, которое должно обработать все данные. Чтобы включить столбец payload, который нужен в SELECT, но не должен входить в ключ, следует использовать клаузулу INCLUDE при создании индекса (например, CREATE INDEX ... ON table (x) INCLUDE (payload)).",
+    "source_ids": [
+      "indexes/indexes-ordering.md:L6-L13",
+      "indexes/indexes-index-only-scans.md:L56-L65"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Тип индекса, который может возвращать строки в порядке ORDER BY x, — это B-tree. Это полезно при использовании LIMIT, потому что, если есть индекс, соответствующий спецификации ORDER BY, первые n строк могут быть получены напрямую без сканирования остальной части таблицы, в отличие от явного сортирования, которое должно обработать все данные. Чтобы включить столбец payload, который нужен в SELECT, но не должен входить в ключ, следует использовать клаузулу INCLUDE при создании индекса (например, CREATE INDEX ... ON table (x) INCLUDE (payload)).\",\n  \"source_ids\": [\n    \"indexes/indexes-ordering.md:L6-L13\",\n    \"indexes/indexes-index-only-scans.md:L56-L65\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-ordering.md:L6-L13",
+      "path": "indexes/indexes-ordering.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-ORDERING\"></a>\n\n# 11.4. Indexes and `ORDER BY`\n\nIn addition to simply finding the rows to be returned by a query, an index may be able to deliver them in a specific sorted order. This allows a query's `ORDER BY` specification to be honored without a separate sorting step. Of the index types currently supported by PostgreSQL, only B-tree can produce sorted output — the other index types return matching rows in an unspecified, implementation-dependent order.\n\nThe planner will consider satisfying an `ORDER BY` specification either by scanning an available index that matches the specification, or by scanning the table in physical order and doing an explicit sort. For a query that requires scanning a large fraction of the table, an explicit sort is likely to be faster than using an index because it requires less disk I/O due to following a sequential access pattern. Indexes are more useful when only a few rows need be fetched. An important special case is `ORDER BY` in combination with `LIMIT` `n`: an explicit sort will have to process all the data to identify the first `n` rows, but if there is an index matching the `ORDER BY`, the first `n` rows can be retrieved directly, without scanning the remainder at all.\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L56-L65",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 56,
+      "end": 65,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "the uniqueness condition applies to just column `x`, not to the combination of `x` and `y`. (An `INCLUDE` clause can also be written in `UNIQUE` and `PRIMARY KEY` constraints, providing alternative syntax for setting up an index like this.)\n\nIt's wise to be conservative about adding non-key payload columns to an index, especially wide columns. If an index tuple exceeds the maximum size allowed for the index type, data insertion will fail. In any case, non-key columns duplicate data from the index's table and bloat the size of the index, thus potentially slowing searches. And remember that there is little point in including payload columns in an index unless the table changes slowly enough that an index-only scan is likely to not need to access the heap. If the heap tuple must be visited anyway, it costs nothing more to get the column's value from there. Other restrictions are that expressions are not currently supported as included columns, and that only B-tree, GiST and SP-GiST indexes currently support included columns.\n\nBefore PostgreSQL had the `INCLUDE` feature, people sometimes made covering indexes by writing the payload columns as ordinary index columns, that is writing\n\n```sql\nCREATE INDEX tab_x_y ON tab(x, y);\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L66-L75",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 66,
+      "end": 75,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "even though they had no intention of ever using `y` as part of a `WHERE` clause. This works fine as long as the extra columns are trailing columns; making them be leading columns is unwise for the reasons explained in [Section 11.3](https://www.postgresql.org/docs/17/indexes-multicolumn.html). However, this method doesn't support the case where you want the index to enforce uniqueness on the key column(s).\n\nSuffix truncation always removes non-key columns from upper B-Tree levels. As payload columns, they are never used to guide index scans. The truncation process also removes one or more trailing key column(s) when the remaining prefix of key column(s) happens to be sufficient to describe tuples on the lowest B-Tree level. In practice, covering indexes without an `INCLUDE` clause often avoid storing columns that are effectively payload in the upper levels. However, explicitly defining payload columns as non-key columns reliably keeps the tuples in upper levels small.\n\nIn principle, index-only scans can be used with expression indexes. For example, given an index on `f(x)` where `x` is a table column, it should be possible to execute\n\n```sql\nSELECT f(x) FROM tab WHERE f(x) < 1;\n```\n"
+    },
+    {
+      "id": "indexes/indexes-partial.md:L87-L88",
+      "path": "indexes/indexes-partial.md",
+      "start": 87,
+      "end": 88,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "[Example 11.2](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX2) also illustrates that the indexed column and the column used in the predicate do not need to match. PostgreSQL supports partial indexes with arbitrary predicates, so long as only columns of the table being indexed are involved. However, keep in mind that the predicate must match the conditions used in the queries that are supposed to benefit from the index. To be precise, a partial index can be used in a query only if the system can recognize that the `WHERE` condition of the query mathematically implies the predicate of the index. PostgreSQL does not have a sophisticated theorem prover that can recognize mathematically equivalent expressions that are written in different forms. (Not only is such a general theorem prover extremely difficult to create, it would probably be too slow to be of any real use.) The system can recognize simple inequality implications, for example “x < 1” implies “x < 2”; otherwise the predicate condition must exactly match part of the query's `WHERE` condition or the index will not be recognized as usable. Matching takes place at query planning time, not at run time. As a result, parameterized query clauses do not work with a partial index. For example a prepared query with a parameter might specify “x < ?” which will never imply “x < 2” for all possible values of the parameter.\n"
+    },
+    {
+      "id": "indexes/indexes-partial.md:L109-L124",
+      "path": "indexes/indexes-partial.md",
+      "start": 109,
+      "end": 124,
+      "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+      "source_type": "postgresql_documentation",
+      "text": "Finally, a partial index can also be used to override the system's query plan choices. Also, data sets with peculiar distributions might cause the system to use an index when it really should not. In that case the index can be set up so that it is not available for the offending query. Normally, PostgreSQL makes reasonable choices about index usage (e.g., it avoids them when retrieving common values, so the earlier example really only saves index size, it is not required to avoid index usage), and grossly incorrect plan choices are cause for a bug report.\n\nKeep in mind that setting up a partial index indicates that you know at least as much as the query planner knows, in particular you know when an index might be profitable. Forming this knowledge requires experience and understanding of how indexes in PostgreSQL work. In most cases, the advantage of a partial index over a regular index will be minimal. There are cases where they are quite counterproductive, as in [Example 11.4](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX4).\n\nExample 11.4. Do Not Use Partial Indexes as a Substitute for Partitioning\n\nYou might be tempted to create a large set of non-overlapping partial indexes, for example\n\n```sql\nCREATE INDEX mytable_cat_1 ON mytable (data) WHERE category = 1;\nCREATE INDEX mytable_cat_2 ON mytable (data) WHERE category = 2;\nCREATE INDEX mytable_cat_3 ON mytable (data) WHERE category = 3;\n...\nCREATE INDEX mytable_cat_N ON mytable (data) WHERE category = N;\n```\n"
+    }
+  ],
+  "context_chars": 7392,
+  "elapsed_s": 1.7693,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Какой тип индекса PostgreSQL может возвращать строки в порядке ORDER BY x и почему это полезно при LIMIT? Как включить в такой индекс столбец payload, который нужен в SELECT, но не должен входить в ключ?"
+    },
+    {
+      "t": 0.053,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "indexes/indexes-ordering.md:L6-L13",
+          "path": "indexes/indexes-ordering.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 0.8483800292015076
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L56-L65",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 56,
+          "end": 65,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8455753326416016
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L66-L75",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 66,
+          "end": 75,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8433080911636353
+        },
+        {
+          "id": "indexes/indexes-partial.md:L87-L88",
+          "path": "indexes/indexes-partial.md",
+          "start": 87,
+          "end": 88,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8368038535118103
+        },
+        {
+          "id": "indexes/indexes-partial.md:L109-L124",
+          "path": "indexes/indexes-partial.md",
+          "start": 109,
+          "end": 124,
+          "url": "https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8358253240585327
+        }
+      ]
+    },
+    {
+      "t": 0.053,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-ordering.md:L6-L13",
+        "indexes/indexes-index-only-scans.md:L56-L65",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-partial.md:L87-L88",
+        "indexes/indexes-partial.md:L109-L124"
+      ],
+      "chars": 7392,
+      "budget": 8000
+    },
+    {
+      "t": 0.053,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.769,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-ordering.md:L6-L13",
+      "path": "indexes/indexes-ordering.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-ORDERING\"></a>\n\n# 11.4. Indexes and `ORDER BY`\n\nIn addition to simply finding the rows to be returned by a query, an index may be able to deliver them in a specific sorted order. This allows a query's `ORDER BY` specification to be honored without a separate sorting step. Of the index types currently supported by PostgreSQL, only B-tree can produce sorted output — the other index types return matching rows in an unspecified, implementation-dependent order.\n\nThe planner will consider satisfying an `ORDER BY` specification either by scanning an available index that matches the specification, or by scanning the table in physical order and doing an explicit sort. For a query that requires scanning a large fraction of the table, an explicit sort is likely to be faster than using an index because it requires less disk I/O due to following a sequential access pattern. Indexes are more useful when only a few rows need be fetched. An important special case is `ORDER BY` in combination with `LIMIT` `n`: an explicit sort will have to process all the data to identify the first `n` rows, but if there is an index matching the `ORDER BY`, the first `n` rows can be retrieved directly, without scanning the remainder at all.\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L56-L65",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 56,
+      "end": 65,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "the uniqueness condition applies to just column `x`, not to the combination of `x` and `y`. (An `INCLUDE` clause can also be written in `UNIQUE` and `PRIMARY KEY` constraints, providing alternative syntax for setting up an index like this.)\n\nIt's wise to be conservative about adding non-key payload columns to an index, especially wide columns. If an index tuple exceeds the maximum size allowed for the index type, data insertion will fail. In any case, non-key columns duplicate data from the index's table and bloat the size of the index, thus potentially slowing searches. And remember that there is little point in including payload columns in an index unless the table changes slowly enough that an index-only scan is likely to not need to access the heap. If the heap tuple must be visited anyway, it costs nothing more to get the column's value from there. Other restrictions are that expressions are not currently supported as included columns, and that only B-tree, GiST and SP-GiST indexes currently support included columns.\n\nBefore PostgreSQL had the `INCLUDE` feature, people sometimes made covering indexes by writing the payload columns as ordinary index columns, that is writing\n\n```sql\nCREATE INDEX tab_x_y ON tab(x, y);\n```\n"
+    }
+  ],
+  "id": "q02",
+  "type": "multi_source",
+  "reference_facts": [
+    "B-tree — единственный тип индекса PostgreSQL, который может выдавать строки в отсортированном порядке.",
+    "Индекс с подходящим порядком позволяет сразу получить первые n строк. Отдельная сортировка должна обработать весь входной набор, чтобы их определить.",
+    "Столбец payload можно добавить как неключевой столбец через INCLUDE (payload), чтобы он был доступен для Index Only Scan."
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-ordering.md",
+      "start": 10,
+      "end": 10,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+      "excerpt": "only B-tree can produce sorted output",
+      "text": "In addition to simply finding the rows to be returned by a query, an index may be able to deliver them in a specific sorted order. This allows a query's `ORDER BY` specification to be honored without a separate sorting step. Of the index types currently supported by PostgreSQL, only B-tree can produce sorted output — the other index types return matching rows in an unspecified, implementation-dependent order."
+    },
+    {
+      "path": "indexes/indexes-ordering.md",
+      "start": 12,
+      "end": 12,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html",
+      "excerpt": "an explicit sort will have to process all the data",
+      "text": "The planner will consider satisfying an `ORDER BY` specification either by scanning an available index that matches the specification, or by scanning the table in physical order and doing an explicit sort. For a query that requires scanning a large fraction of the table, an explicit sort is likely to be faster than using an index because it requires less disk I/O due to following a sequential access pattern. Indexes are more useful when only a few rows need be fetched. An important special case is `ORDER BY` in combination with `LIMIT` `n`: an explicit sort will have to process all the data to identify the first `n` rows, but if there is an index matching the `ORDER BY`, the first `n` rows can be retrieved directly, without scanning the remainder at all."
+    },
+    {
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 36,
+      "end": 36,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+      "excerpt": "This is done by adding an `INCLUDE` clause",
+      "text": "To make effective use of the index-only scan feature, you might choose to create a covering index, which is an index specifically designed to include the columns needed by a particular type of query that you run frequently. Since queries typically need to retrieve more columns than just the ones they search on, PostgreSQL allows you to create an index in which some columns are just “payload” and are not part of the search key. This is done by adding an `INCLUDE` clause listing the extra columns. For example, if you commonly run queries like"
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "partial",
+    "status_matches_reference_context": false,
+    "evidence_total": 3,
+    "evidence_in_context": 2,
+    "evidence_cited": 2,
+    "citations": 2,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

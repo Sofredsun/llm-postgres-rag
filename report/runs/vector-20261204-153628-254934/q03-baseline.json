@@ -1,0 +1,170 @@
+{
+  "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?",
+  "answer": {
+    "answer": "Предоставленные фрагменты документации не содержат информации о конкретном выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new' на университетском сервере, а также о том, какой именно узел сканирования был выбран в этом случае. Фрагменты описывают общие принципы работы EXPLAIN и EXPLAIN ANALYZE, но не содержат данных о конкретном инциденте или сервере.",
+    "source_ids": [],
+    "status": "insufficient_context"
+  },
+  "raw": "{\n  \"answer\": \"Предоставленные фрагменты документации не содержат информации о конкретном выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new' на университетском сервере, а также о том, какой именно узел сканирования был выбран в этом случае. Фрагменты описывают общие принципы работы EXPLAIN и EXPLAIN ANALYZE, но не содержат данных о конкретном инциденте или сервере.\",\n  \"source_ids\": [],\n  \"status\": \"insufficient_context\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "query-plans/using-explain.md:L64-L78",
+      "path": "query-plans/using-explain.md",
+      "start": 64,
+      "end": 78,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "you will find that `tenk1` has 345 disk pages and 10000 rows. The estimated cost is computed as (disk pages read * [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST)) + (rows scanned * [cpu_tuple_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-CPU-TUPLE-COST)). By default, `seq_page_cost` is 1.0 and `cpu_tuple_cost` is 0.01, so the estimated cost is (345 * 1.0) + (10000 * 0.01) = 445.\n\nNow let's modify the query to add a `WHERE` condition:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 7000;\n\n                         QUERY PLAN\n------------------------------------------------------------\n Seq Scan on tenk1  (cost=0.00..470.00 rows=7000 width=244)\n   Filter: (unique1 < 7000)\n```\n\nNotice that the `EXPLAIN` output shows the `WHERE` clause being applied as a “filter” condition attached to the Seq Scan plan node. This means that the plan node checks the condition for each row it scans, and outputs only the ones that pass the condition. The estimate of output rows has been reduced because of the `WHERE` clause. However, the scan will still have to visit all 10000 rows, so the cost hasn't decreased; in fact it has gone up a bit (by 10000 * [cpu_operator_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-CPU-OPERATOR-COST), to be exact) to reflect the extra CPU time spent checking the `WHERE` condition.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L507-L528",
+      "path": "query-plans/using-explain.md",
+      "start": 507,
+      "end": 528,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN UPDATE gtest_parent SET f1 = CURRENT_DATE WHERE f2 = 101;\n\n                                       QUERY PLAN\n-------------------------------------------------------------------​---------------------\n Update on gtest_parent  (cost=0.00..3.06 rows=0 width=0)\n   Update on gtest_child gtest_parent_1\n   Update on gtest_child2 gtest_parent_2\n   Update on gtest_child3 gtest_parent_3\n   ->  Append  (cost=0.00..3.06 rows=3 width=14)\n         ->  Seq Scan on gtest_child gtest_parent_1  (cost=0.00..1.01 rows=1 width=14)\n               Filter: (f2 = 101)\n         ->  Seq Scan on gtest_child2 gtest_parent_2  (cost=0.00..1.01 rows=1 width=14)\n               Filter: (f2 = 101)\n         ->  Seq Scan on gtest_child3 gtest_parent_3  (cost=0.00..1.01 rows=1 width=14)\n               Filter: (f2 = 101)\n```\n\nIn this example the Update node needs to consider three child tables, but not the originally-mentioned partitioned table (since that never stores any data). So there are three input scanning subplans, one per table. For clarity, the Update node is annotated to show the specific target tables that will be updated, in the same order as the corresponding subplans.\n\nThe `Planning time` shown by `EXPLAIN ANALYZE` is the time it took to generate the query plan from the parsed query and optimize it. It does not include parsing or rewriting.\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L97-L97",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 97,
+      "end": 97,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "But there's a problem: the `WHERE` clause refers to `success` which is not available as a result column of the index. Nonetheless, an index-only scan is possible because the plan does not need to recheck that part of the `WHERE` clause at run time: all entries found in the index necessarily have `success = true` so this need not be explicitly checked in the plan. PostgreSQL versions 9.6 and later will recognize such cases and allow index-only scans to be generated, but older versions will not."
+    },
+    {
+      "id": "query-plans/using-explain.md:L32-L43",
+      "path": "query-plans/using-explain.md",
+      "start": 32,
+      "end": 43,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "Since this query has no `WHERE` clause, it must scan all the rows of the table, so the planner has chosen to use a simple sequential scan plan. The numbers that are quoted in parentheses are (left to right):\n\n- Estimated start-up cost. This is the time expended before the output phase can begin, e.g., time to do the sorting in a sort node.\n\n- Estimated total cost. This is stated on the assumption that the plan node is run to completion, i.e., all available rows are retrieved. In practice a node's parent node might stop short of reading all available rows (see the `LIMIT` example below).\n\n- Estimated number of rows output by this plan node. Again, the node is assumed to be run to completion.\n\n- Estimated average width of rows output by this plan node (in bytes).\n\nThe costs are measured in arbitrary units determined by the planner's cost parameters (see [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). Traditional practice is to measure the costs in units of disk page fetches; that is, [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST) is conventionally set to `1.0` and the other cost parameters are set relative to that. The examples in this section are run with the default cost parameters.\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L22-L25",
+      "path": "indexes/indexes-examine.md",
+      "start": 22,
+      "end": 25,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- When indexes are not used, it can be useful for testing to force their use. There are run-time parameters that can turn off various plan types (see [Section 19.7.1](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-ENABLE)). For instance, turning off sequential scans (`enable_seqscan`) and nested-loop joins (`enable_nestloop`), which are the most basic plans, will force the system to use a different plan. If the system still chooses a sequential scan or nested-loop join then there is probably a more fundamental reason why the index is not being used; for example, the query condition does not match the index. (What kind of query can use what kind of index is explained in the previous sections.)\n\n- If forcing index usage does use the index, then there are two possibilities: Either the system is right and using the index is indeed not appropriate, or the cost estimates of the query plans are not reflecting reality. So you should time your query with and without indexes. The `EXPLAIN ANALYZE` command can be useful here.\n"
+    }
+  ],
+  "context_chars": 6391,
+  "elapsed_s": 1.4885,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Какой узел сканирования выбрал PostgreSQL на университетском сервере при последнем выполнении запроса SELECT * FROM orders WHERE customer_id = 7 OR status = 'new'?"
+    },
+    {
+      "t": 0.062,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L64-L78",
+          "path": "query-plans/using-explain.md",
+          "start": 64,
+          "end": 78,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8115747570991516
+        },
+        {
+          "id": "query-plans/using-explain.md:L507-L528",
+          "path": "query-plans/using-explain.md",
+          "start": 507,
+          "end": 528,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8064045906066895
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L97-L97",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 97,
+          "end": 97,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8051373958587646
+        },
+        {
+          "id": "query-plans/using-explain.md:L32-L43",
+          "path": "query-plans/using-explain.md",
+          "start": 32,
+          "end": 43,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8039413690567017
+        },
+        {
+          "id": "indexes/indexes-examine.md:L22-L25",
+          "path": "indexes/indexes-examine.md",
+          "start": 22,
+          "end": 25,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8039190769195557
+        }
+      ]
+    },
+    {
+      "t": 0.062,
+      "step": "context",
+      "ids": [
+        "query-plans/using-explain.md:L64-L78",
+        "query-plans/using-explain.md:L507-L528",
+        "indexes/indexes-index-only-scans.md:L97-L97",
+        "query-plans/using-explain.md:L32-L43",
+        "indexes/indexes-examine.md:L22-L25"
+      ],
+      "chars": 6391,
+      "budget": 8000
+    },
+    {
+      "t": 0.062,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.488,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [],
+  "id": "q03",
+  "type": "unanswerable",
+  "reference_facts": [],
+  "reference_passages": [],
+  "missing_data": "Нужен фактический план последнего выполнения этого запроса на университетском сервере с именем узла сканирования.",
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "insufficient_context",
+    "expected_status": "insufficient_context",
+    "status_correct": true,
+    "reference_context_status": "insufficient_context",
+    "status_matches_reference_context": true,
+    "evidence_total": 0,
+    "evidence_in_context": 0,
+    "evidence_cited": 0,
+    "citations": 0,
+    "relevant_citations": 0,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

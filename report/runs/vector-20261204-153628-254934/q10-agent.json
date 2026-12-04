@@ -1,0 +1,520 @@
+{
+  "question": "Как подготовить статистику перед проверкой использования индексов и как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+  "answer": {
+    "answer": "Перед проверкой использования индексов необходимо выполнить команду ANALYZE для сбора статистики о распределении значений в таблице, так как без реальной статистики планировщик использует неточные значения по умолчанию. Чтобы посмотреть фактическое число строк и время выполнения UPDATE с помощью EXPLAIN ANALYZE, следует выполнить команду EXPLAIN ANALYZE UPDATE ... внутри транзакции (BEGIN). В выводе EXPLAIN ANALYZE фактическое число строк указано в поле rows в строках плана (например, actual time=... rows=100), а общее время выполнения — в поле Execution Time. Для отката изменений данных после выполнения EXPLAIN ANALYZE необходимо выполнить команду ROLLBACK.",
+    "source_ids": [
+      "indexes/indexes-examine.md:L14-L21",
+      "query-plans/using-explain.md:L482-L502"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Перед проверкой использования индексов необходимо выполнить команду ANALYZE для сбора статистики о распределении значений в таблице, так как без реальной статистики планировщик использует неточные значения по умолчанию. Чтобы посмотреть фактическое число строк и время выполнения UPDATE с помощью EXPLAIN ANALYZE, следует выполнить команду EXPLAIN ANALYZE UPDATE ... внутри транзакции (BEGIN). В выводе EXPLAIN ANALYZE фактическое число строк указано в поле rows в строках плана (например, actual time=... rows=100), а общее время выполнения — в поле Execution Time. Для отката изменений данных после выполнения EXPLAIN ANALYZE необходимо выполнить команду ROLLBACK.\",\n  \"source_ids\": [\n    \"indexes/indexes-examine.md:L14-L21\",\n    \"query-plans/using-explain.md:L482-L502\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-examine.md:L14-L21",
+      "path": "indexes/indexes-examine.md",
+      "start": 14,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- Always run [ANALYZE](https://www.postgresql.org/docs/17/sql-analyze.html) first. This command collects statistics about the distribution of the values in the table. This information is required to estimate the number of rows returned by a query, which is needed by the planner to assign realistic costs to each possible query plan. In absence of any real statistics, some default values are assumed, which are almost certain to be inaccurate. Examining an application's index usage without having run `ANALYZE` is therefore a lost cause. See [Section 24.1.3](https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-STATISTICS) and [Section 24.1.6](https://www.postgresql.org/docs/17/routine-vacuuming.html#AUTOVACUUM) for more information.\n\n- Use real data for experimentation. Using test data for setting up indexes will tell you what indexes you need for the test data, but that is all.\n\n  It is especially fatal to use very small test data sets. While selecting 1000 out of 100000 rows could be a candidate for an index, selecting 1 out of 100 rows will hardly be, because the 100 rows probably fit within a single disk page, and there is no plan that can beat sequentially fetching 1 disk page.\n\n  Also be careful when making up test data, which is often unavoidable when the application is not yet in production. Values that are very similar, completely random, or inserted in sorted order will skew the statistics away from the distribution that real data would have.\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L6-L13",
+      "path": "indexes/indexes-examine.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-EXAMINE\"></a>\n\n# 11.12. Examining Index Usage\n\nAlthough indexes in PostgreSQL do not need maintenance or tuning, it is still important to check which indexes are actually used by the real-life query workload. Examining index usage for an individual query is done with the [EXPLAIN](https://www.postgresql.org/docs/17/sql-explain.html) command; its application for this purpose is illustrated in [Section 14.1](https://www.postgresql.org/docs/17/using-explain.html). It is also possible to gather overall statistics about index usage in a running server, as described in [Section 27.2](https://www.postgresql.org/docs/17/monitoring-stats.html).\n\nIt is difficult to formulate a general procedure for determining which indexes to create. There are a number of typical cases that have been shown in the examples throughout the previous sections. A good deal of experimentation is often necessary. The rest of this section gives some tips for that:\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L22-L25",
+      "path": "indexes/indexes-examine.md",
+      "start": 22,
+      "end": 25,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- When indexes are not used, it can be useful for testing to force their use. There are run-time parameters that can turn off various plan types (see [Section 19.7.1](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-ENABLE)). For instance, turning off sequential scans (`enable_seqscan`) and nested-loop joins (`enable_nestloop`), which are the most basic plans, will force the system to use a different plan. If the system still chooses a sequential scan or nested-loop join then there is probably a more fundamental reason why the index is not being used; for example, the query condition does not match the index. (What kind of query can use what kind of index is explained in the previous sections.)\n\n- If forcing index usage does use the index, then there are two possibilities: Either the system is right and using the index is indeed not appropriate, or the cost estimates of the query plans are not reflecting reality. So you should time your query with and without indexes. The `EXPLAIN ANALYZE` command can be useful here.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L482-L502",
+      "path": "query-plans/using-explain.md",
+      "start": 482,
+      "end": 502,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Keep in mind that because `EXPLAIN ANALYZE` actually runs the query, any side-effects will happen as usual, even though whatever results the query might output are discarded in favor of printing the `EXPLAIN` data. If you want to analyze a data-modifying query without changing your tables, you can roll the command back afterwards, for example:\n\n```text\nBEGIN;\n\nEXPLAIN ANALYZE UPDATE tenk1 SET hundred = hundred + 1 WHERE unique1 < 100;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------\n Update on tenk1  (cost=5.06..225.23 rows=0 width=0) (actual time=1.634..1.635 rows=0 loops=1)\n   ->  Bitmap Heap Scan on tenk1  (cost=5.06..225.23 rows=100 width=10) (actual time=0.065..0.141 rows=100 loops=1)\n         Recheck Cond: (unique1 < 100)\n         Heap Blocks: exact=90\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.031..0.031 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n Planning Time: 0.151 ms\n Execution Time: 1.856 ms\n\nROLLBACK;\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L453-L456",
+      "path": "query-plans/using-explain.md",
+      "start": 453,
+      "end": 456,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Here we can see that the index returned one candidate row, which was then rejected by a recheck of the index condition. This happens because a GiST index is “lossy” for polygon containment tests: it actually returns the rows with polygons that overlap the target, and then we have to do the exact containment test on those rows.\n\n`EXPLAIN` has a `BUFFERS` option that can be used with `ANALYZE` to get even more run time statistics:\n"
+    }
+  ],
+  "context_chars": 5812,
+  "elapsed_s": 4.9257,
+  "llm_calls": 5,
+  "tool_calls": 7,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Как подготовить статистику перед проверкой использования индексов и как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.014,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.766,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "prepare statistics before checking index usage ANALYZE"
+      },
+      "call_id": "chatcmpl-tool-a572c5a6eea374ef"
+    },
+    {
+      "t": 0.79,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-a572c5a6eea374ef",
+      "ids": [
+        "indexes/indexes-examine.md:L14-L21",
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-examine.md:L22-L25",
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L453-L456"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-examine.md:L14-L21",
+          "path": "indexes/indexes-examine.md",
+          "start": 14,
+          "end": 21,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8808
+        },
+        {
+          "id": "indexes/indexes-examine.md:L6-L13",
+          "path": "indexes/indexes-examine.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8668
+        },
+        {
+          "id": "indexes/indexes-examine.md:L22-L25",
+          "path": "indexes/indexes-examine.md",
+          "start": 22,
+          "end": 25,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8666
+        },
+        {
+          "id": "query-plans/using-explain.md:L482-L502",
+          "path": "query-plans/using-explain.md",
+          "start": 482,
+          "end": 502,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8608
+        },
+        {
+          "id": "query-plans/using-explain.md:L453-L456",
+          "path": "query-plans/using-explain.md",
+          "start": 453,
+          "end": 456,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8577
+        }
+      ]
+    },
+    {
+      "t": 0.79,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "EXPLAIN ANALYZE actual rows execution time UPDATE"
+      },
+      "call_id": "chatcmpl-tool-b4a7819b4c1090f2"
+    },
+    {
+      "t": 0.813,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-b4a7819b4c1090f2",
+      "ids": [
+        "query-plans/using-explain.md:L375-L380",
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L529-L532",
+        "query-plans/using-explain.md:L507-L528",
+        "query-plans/using-explain.md:L350-L374"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L375-L380",
+          "path": "query-plans/using-explain.md",
+          "start": 375,
+          "end": 380,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8996
+        },
+        {
+          "id": "query-plans/using-explain.md:L482-L502",
+          "path": "query-plans/using-explain.md",
+          "start": 482,
+          "end": 502,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8847
+        },
+        {
+          "id": "query-plans/using-explain.md:L529-L532",
+          "path": "query-plans/using-explain.md",
+          "start": 529,
+          "end": 532,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8767
+        },
+        {
+          "id": "query-plans/using-explain.md:L507-L528",
+          "path": "query-plans/using-explain.md",
+          "start": 507,
+          "end": 528,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8735
+        },
+        {
+          "id": "query-plans/using-explain.md:L350-L374",
+          "path": "query-plans/using-explain.md",
+          "start": 350,
+          "end": 374,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8719
+        }
+      ]
+    },
+    {
+      "t": 0.813,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "ROLLBACK transaction undo changes"
+      },
+      "call_id": "chatcmpl-tool-95e15c9b75ac5482"
+    },
+    {
+      "t": 0.838,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-95e15c9b75ac5482",
+      "ids": [
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L529-L532",
+        "query-plans/using-explain.md:L98-L122",
+        "query-plans/using-explain.md:L503-L506",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L482-L502",
+          "path": "query-plans/using-explain.md",
+          "start": 482,
+          "end": 502,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8229
+        },
+        {
+          "id": "query-plans/using-explain.md:L529-L532",
+          "path": "query-plans/using-explain.md",
+          "start": 529,
+          "end": 532,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8056
+        },
+        {
+          "id": "query-plans/using-explain.md:L98-L122",
+          "path": "query-plans/using-explain.md",
+          "start": 98,
+          "end": 122,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8053
+        },
+        {
+          "id": "query-plans/using-explain.md:L503-L506",
+          "path": "query-plans/using-explain.md",
+          "start": 503,
+          "end": 506,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.804
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8026
+        }
+      ]
+    },
+    {
+      "t": 0.838,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.721,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "query-plans/using-explain.md",
+        "start": 350,
+        "end": 380
+      },
+      "call_id": "chatcmpl-tool-918c7f793bb48d49"
+    },
+    {
+      "t": 1.722,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-918c7f793bb48d49",
+      "ids": [
+        "query-plans/using-explain.md:L350-L374",
+        "query-plans/using-explain.md:L375-L380"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.722,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-examine.md",
+        "start": 1,
+        "end": 30
+      },
+      "call_id": "chatcmpl-tool-91f7e8ac96e13ff1"
+    },
+    {
+      "t": 1.722,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-91f7e8ac96e13ff1",
+      "ids": [
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-examine.md:L14-L21",
+        "indexes/indexes-examine.md:L22-L25",
+        "indexes/indexes-examine.md:L26-L28"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.723,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.544,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "read_file",
+      "args": {
+        "path": "query-plans/using-explain.md",
+        "start": 482,
+        "end": 532
+      },
+      "call_id": "chatcmpl-tool-b348a5372d644f36"
+    },
+    {
+      "t": 2.545,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-b348a5372d644f36",
+      "ids": [],
+      "error": "invalid_range"
+    },
+    {
+      "t": 2.546,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 3.111,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "read_file",
+      "args": {
+        "path": "query-plans/using-explain.md",
+        "start": 482,
+        "end": 506
+      },
+      "call_id": "chatcmpl-tool-8a2f0597f18b9993"
+    },
+    {
+      "t": 3.113,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-8a2f0597f18b9993",
+      "ids": [
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L503-L506"
+      ],
+      "error": null
+    },
+    {
+      "t": 3.113,
+      "step": "agent_stop",
+      "reason": "round_limit",
+      "found_ids": [
+        "indexes/indexes-examine.md:L14-L21",
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-examine.md:L22-L25",
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L453-L456",
+        "query-plans/using-explain.md:L375-L380",
+        "query-plans/using-explain.md:L529-L532",
+        "query-plans/using-explain.md:L507-L528",
+        "query-plans/using-explain.md:L350-L374",
+        "query-plans/using-explain.md:L98-L122",
+        "query-plans/using-explain.md:L503-L506",
+        "query-plans/using-explain.md:L155-L183",
+        "indexes/indexes-examine.md:L26-L28"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 3.113,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-examine.md:L14-L21",
+        "indexes/indexes-examine.md:L6-L13",
+        "indexes/indexes-examine.md:L22-L25",
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L453-L456"
+      ],
+      "chars": 5812,
+      "budget": 8000
+    },
+    {
+      "t": 3.113,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.926,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-examine.md:L14-L21",
+      "path": "indexes/indexes-examine.md",
+      "start": 14,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- Always run [ANALYZE](https://www.postgresql.org/docs/17/sql-analyze.html) first. This command collects statistics about the distribution of the values in the table. This information is required to estimate the number of rows returned by a query, which is needed by the planner to assign realistic costs to each possible query plan. In absence of any real statistics, some default values are assumed, which are almost certain to be inaccurate. Examining an application's index usage without having run `ANALYZE` is therefore a lost cause. See [Section 24.1.3](https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-STATISTICS) and [Section 24.1.6](https://www.postgresql.org/docs/17/routine-vacuuming.html#AUTOVACUUM) for more information.\n\n- Use real data for experimentation. Using test data for setting up indexes will tell you what indexes you need for the test data, but that is all.\n\n  It is especially fatal to use very small test data sets. While selecting 1000 out of 100000 rows could be a candidate for an index, selecting 1 out of 100 rows will hardly be, because the 100 rows probably fit within a single disk page, and there is no plan that can beat sequentially fetching 1 disk page.\n\n  Also be careful when making up test data, which is often unavoidable when the application is not yet in production. Values that are very similar, completely random, or inserted in sorted order will skew the statistics away from the distribution that real data would have.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L482-L502",
+      "path": "query-plans/using-explain.md",
+      "start": 482,
+      "end": 502,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Keep in mind that because `EXPLAIN ANALYZE` actually runs the query, any side-effects will happen as usual, even though whatever results the query might output are discarded in favor of printing the `EXPLAIN` data. If you want to analyze a data-modifying query without changing your tables, you can roll the command back afterwards, for example:\n\n```text\nBEGIN;\n\nEXPLAIN ANALYZE UPDATE tenk1 SET hundred = hundred + 1 WHERE unique1 < 100;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------\n Update on tenk1  (cost=5.06..225.23 rows=0 width=0) (actual time=1.634..1.635 rows=0 loops=1)\n   ->  Bitmap Heap Scan on tenk1  (cost=5.06..225.23 rows=100 width=10) (actual time=0.065..0.141 rows=100 loops=1)\n         Recheck Cond: (unique1 < 100)\n         Heap Blocks: exact=90\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.031..0.031 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n Planning Time: 0.151 ms\n Execution Time: 1.856 ms\n\nROLLBACK;\n```\n"
+    }
+  ],
+  "id": "q10",
+  "type": "multi_source",
+  "reference_facts": [
+    "EXPLAIN ANALYZE действительно выполняет UPDATE и показывает фактическую статистику выполнения.",
+    "Выполните BEGIN, затем EXPLAIN ANALYZE UPDATE ... и после этого ROLLBACK для отката изменений.",
+    "Перед проверкой использования индексов выполните ANALYZE для таблицы, чтобы собрать статистику распределения значений для планировщика."
+  ],
+  "reference_passages": [
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 354,
+      "end": 354,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "excerpt": "displays the true row counts and true run time",
+      "text": "It is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:"
+    },
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 485,
+      "end": 500,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "excerpt": "BEGIN;",
+      "text": "BEGIN;\n\nEXPLAIN ANALYZE UPDATE tenk1 SET hundred = hundred + 1 WHERE unique1 < 100;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------\n Update on tenk1  (cost=5.06..225.23 rows=0 width=0) (actual time=1.634..1.635 rows=0 loops=1)\n   ->  Bitmap Heap Scan on tenk1  (cost=5.06..225.23 rows=100 width=10) (actual time=0.065..0.141 rows=100 loops=1)\n         Recheck Cond: (unique1 < 100)\n         Heap Blocks: exact=90\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.031..0.031 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n Planning Time: 0.151 ms\n Execution Time: 1.856 ms\n\nROLLBACK;"
+    },
+    {
+      "path": "indexes/indexes-examine.md",
+      "start": 14,
+      "end": 14,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html",
+      "excerpt": "Always run [ANALYZE]",
+      "text": "- Always run [ANALYZE](https://www.postgresql.org/docs/17/sql-analyze.html) first. This command collects statistics about the distribution of the values in the table. This information is required to estimate the number of rows returned by a query, which is needed by the planner to assign realistic costs to each possible query plan. In absence of any real statistics, some default values are assumed, which are almost certain to be inaccurate. Examining an application's index usage without having run `ANALYZE` is therefore a lost cause. See [Section 24.1.3](https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-STATISTICS) and [Section 24.1.6](https://www.postgresql.org/docs/17/routine-vacuuming.html#AUTOVACUUM) for more information."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "partial",
+    "status_matches_reference_context": false,
+    "evidence_total": 3,
+    "evidence_in_context": 2,
+    "evidence_cited": 2,
+    "citations": 2,
+    "relevant_citations": 2,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

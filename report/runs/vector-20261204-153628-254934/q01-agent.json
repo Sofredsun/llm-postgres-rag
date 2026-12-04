@@ -1,0 +1,400 @@
+{
+  "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+  "answer": {
+    "answer": "Для многоколоночного B-tree индекса по (a, b, c) диапазон сканирования ограничивается условиями равенства на ведущих столбцах и первым неравенством на столбце, который не имеет условия равенства. В данном случае условие a = 5 (равенство на первом столбце) и b >= 42 (неравенство на втором столбце, который является первым без условия равенства) определяют границы сканирования индекса. Индекс будет просканирован от первой записи с a = 5 и b = 42 до последней записи с a = 5. Условие c < 77 не ограничивает диапазон сканирования индекса, а проверяется внутри индекса, что позволяет избежать обращения к таблице, но не уменьшает количество просканированных записей индекса.",
+    "source_ids": [
+      "indexes/indexes-multicolumn.md:L34-L35"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Для многоколоночного B-tree индекса по (a, b, c) диапазон сканирования ограничивается условиями равенства на ведущих столбцах и первым неравенством на столбце, который не имеет условия равенства. В данном случае условие a = 5 (равенство на первом столбце) и b >= 42 (неравенство на втором столбце, который является первым без условия равенства) определяют границы сканирования индекса. Индекс будет просканирован от первой записи с a = 5 и b = 42 до последней записи с a = 5. Условие c < 77 не ограничивает диапазон сканирования индекса, а проверяется внутри индекса, что позволяет избежать обращения к таблице, но не уменьшает количество просканированных записей индекса.\",\n  \"source_ids\": [\n    \"indexes/indexes-multicolumn.md:L34-L35\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-multicolumn.md:L36-L43",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 36,
+      "end": 43,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "A multicolumn GiST index can be used with query conditions that involve any subset of the index's columns. Conditions on additional columns restrict the entries returned by the index, but the condition on the first column is the most important one for determining how much of the index needs to be scanned. A GiST index will be relatively ineffective if its first column has only a few distinct values, even if there are many distinct values in additional columns.\n\nA multicolumn GIN index can be used with query conditions that involve any subset of the index's columns. Unlike B-tree or GiST, index search effectiveness is the same regardless of which index column(s) the query conditions use.\n\nA multicolumn BRIN index can be used with query conditions that involve any subset of the index's columns. Like GIN and unlike B-tree or GiST, index search effectiveness is the same regardless of which index column(s) the query conditions use. The only reason to have multiple BRIN indexes instead of one multicolumn BRIN index on a single table is to have a different `pages_per_range` storage parameter.\n\nOf course, each column must be used with operators appropriate to the index type; clauses that involve other operators will not be considered.\n"
+    },
+    {
+      "id": "indexes/indexes-multicolumn.md:L34-L35",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 35,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index.\n"
+    },
+    {
+      "id": "indexes/indexes-types.md:L16-L31",
+      "path": "indexes/indexes-types.md",
+      "start": 16,
+      "end": 31,
+      "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-TYPES-BTREE\"></a>\n\n## 11.2.1. B-Tree\n\nB-trees can handle equality and range queries on data that can be sorted into some ordering. In particular, the PostgreSQL query planner will consider using a B-tree index whenever an indexed column is involved in a comparison using one of these operators:\n\n```text\n<   <=   =   >=   >\n```\n\nConstructs equivalent to combinations of these operators, such as `BETWEEN` and `IN`, can also be implemented with a B-tree index search. Also, an `IS NULL` or `IS NOT NULL` condition on an index column can be used with a B-tree index.\n\nThe optimizer can also use a B-tree index for queries involving the pattern matching operators `LIKE` and `~` if the pattern is a constant and is anchored to the beginning of the string — for example, `col LIKE 'foo%'` or `col ~ '^foo'`, but not `col LIKE '%bar'`. However, if your database does not use the C locale you will need to create the index with a special operator class to support indexing of pattern-matching queries; see [Section 11.10](https://www.postgresql.org/docs/17/indexes-opclass.html) below. It is also possible to use B-tree indexes for `ILIKE` and `~*`, but only if the pattern starts with non-alphabetic characters, i.e., characters that are not affected by upper/lower case conversion.\n\nB-tree indexes can also be used to retrieve data in sorted order. This is not always faster than a simple scan and sort, but it is often helpful.\n"
+    },
+    {
+      "id": "indexes/indexes-multicolumn.md:L6-L33",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 6,
+      "end": 33,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-MULTICOLUMN\"></a>\n\n# 11.3. Multicolumn Indexes\n\nAn index can be defined on more than one column of a table. For example, if you have a table of this form:\n\n```sql\nCREATE TABLE test2 (\n  major int,\n  minor int,\n  name varchar\n);\n```\n\n(say, you keep your `/dev` directory in a database...) and you frequently issue queries like:\n\n```sql\nSELECT name FROM test2 WHERE major = constant AND minor = constant;\n```\n\nthen it might be appropriate to define an index on the columns `major` and `minor` together, e.g.:\n\n```sql\nCREATE INDEX test2_mm_idx ON test2 (major, minor);\n```\n\nCurrently, only the B-tree, GiST, GIN, and BRIN index types support multiple-key-column indexes. Whether there can be multiple key columns is independent of whether `INCLUDE` columns can be added to the index. Indexes can have up to 32 columns, including `INCLUDE` columns. (This limit can be altered when building PostgreSQL; see the file `pg_config_manual.h`.)\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L66-L75",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 66,
+      "end": 75,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "even though they had no intention of ever using `y` as part of a `WHERE` clause. This works fine as long as the extra columns are trailing columns; making them be leading columns is unwise for the reasons explained in [Section 11.3](https://www.postgresql.org/docs/17/indexes-multicolumn.html). However, this method doesn't support the case where you want the index to enforce uniqueness on the key column(s).\n\nSuffix truncation always removes non-key columns from upper B-Tree levels. As payload columns, they are never used to guide index scans. The truncation process also removes one or more trailing key column(s) when the remaining prefix of key column(s) happens to be sufficient to describe tuples on the lowest B-Tree level. In practice, covering indexes without an `INCLUDE` clause often avoid storing columns that are effectively payload in the upper levels. However, explicitly defining payload columns as non-key columns reliably keeps the tuples in upper levels small.\n\nIn principle, index-only scans can be used with expression indexes. For example, given an index on `f(x)` where `x` is a table column, it should be possible to execute\n\n```sql\nSELECT f(x) FROM tab WHERE f(x) < 1;\n```\n"
+    }
+  ],
+  "context_chars": 6777,
+  "elapsed_s": 4.8896,
+  "llm_calls": 5,
+  "tool_calls": 5,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Какие условия из a = 5 AND b >= 42 AND c < 77 ограничивают диапазон сканирования многоколоночного индекса B-tree по (a, b, c) в PostgreSQL 17?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.013,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.813,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "B-tree index multiple columns range scan conditions which columns can be used"
+      },
+      "call_id": "chatcmpl-tool-a2d0518b598e1b88"
+    },
+    {
+      "t": 0.846,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-a2d0518b598e1b88",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L36-L43",
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-multicolumn.md:L6-L33",
+        "indexes/indexes-index-only-scans.md:L66-L75"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-multicolumn.md:L36-L43",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 36,
+          "end": 43,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 0.8904
+        },
+        {
+          "id": "indexes/indexes-multicolumn.md:L34-L35",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 34,
+          "end": 35,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 0.8893
+        },
+        {
+          "id": "indexes/indexes-types.md:L16-L31",
+          "path": "indexes/indexes-types.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8626
+        },
+        {
+          "id": "indexes/indexes-multicolumn.md:L6-L33",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 6,
+          "end": 33,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 0.8599
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L66-L75",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 66,
+          "end": 75,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8547
+        }
+      ]
+    },
+    {
+      "t": 0.846,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_fulltext",
+      "args": {
+        "query": "B-tree index multi-column range scan a = 5 b >= 42 c < 77"
+      },
+      "call_id": "chatcmpl-tool-9990faa8d8ed180e"
+    },
+    {
+      "t": 0.847,
+      "step": "tool_result",
+      "name": "search_fulltext",
+      "call_id": "chatcmpl-tool-9990faa8d8ed180e",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-bitmap-scans.md:L6-L13",
+        "indexes/indexes-opclass.md:L20-L29",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-multicolumn.md:L34-L35",
+          "path": "indexes/indexes-multicolumn.md",
+          "start": 34,
+          "end": 35,
+          "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+          "source_type": "postgresql_documentation",
+          "score": 27.8362
+        },
+        {
+          "id": "indexes/indexes-types.md:L16-L31",
+          "path": "indexes/indexes-types.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-types.html#INDEXES-TYPES-BTREE",
+          "source_type": "postgresql_documentation",
+          "score": 18.8683
+        },
+        {
+          "id": "indexes/indexes-bitmap-scans.md:L6-L13",
+          "path": "indexes/indexes-bitmap-scans.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html#INDEXES-BITMAP-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 14.8063
+        },
+        {
+          "id": "indexes/indexes-opclass.md:L20-L29",
+          "path": "indexes/indexes-opclass.md",
+          "start": 20,
+          "end": 29,
+          "url": "https://www.postgresql.org/docs/17/indexes-opclass.html#INDEXES-OPCLASS",
+          "source_type": "postgresql_documentation",
+          "score": 12.4521
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L14-L31",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 14,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 12.3469
+        }
+      ]
+    },
+    {
+      "t": 0.847,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.764,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-multicolumn.md",
+        "start": 34,
+        "end": 35
+      },
+      "call_id": "chatcmpl-tool-be3a6442ce56dac3"
+    },
+    {
+      "t": 1.764,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-be3a6442ce56dac3",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L34-L35"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.764,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.342,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-multicolumn.md",
+        "start": 36,
+        "end": 43
+      },
+      "call_id": "chatcmpl-tool-b3ea6f8d7236e248"
+    },
+    {
+      "t": 2.342,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-b3ea6f8d7236e248",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L36-L43"
+      ],
+      "error": null
+    },
+    {
+      "t": 2.342,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 2.939,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-types.md",
+        "start": 16,
+        "end": 31
+      },
+      "call_id": "chatcmpl-tool-894777708f008f27"
+    },
+    {
+      "t": 2.939,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-894777708f008f27",
+      "ids": [
+        "indexes/indexes-types.md:L16-L31"
+      ],
+      "error": null
+    },
+    {
+      "t": 2.939,
+      "step": "agent_stop",
+      "reason": "round_limit",
+      "found_ids": [
+        "indexes/indexes-multicolumn.md:L36-L43",
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-multicolumn.md:L6-L33",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-bitmap-scans.md:L6-L13",
+        "indexes/indexes-opclass.md:L20-L29",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 2.94,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-multicolumn.md:L36-L43",
+        "indexes/indexes-multicolumn.md:L34-L35",
+        "indexes/indexes-types.md:L16-L31",
+        "indexes/indexes-multicolumn.md:L6-L33",
+        "indexes/indexes-index-only-scans.md:L66-L75"
+      ],
+      "chars": 6777,
+      "budget": 8000
+    },
+    {
+      "t": 2.94,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.89,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-multicolumn.md:L34-L35",
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 35,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html#INDEXES-MULTICOLUMN",
+      "source_type": "postgresql_documentation",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index.\n"
+    }
+  ],
+  "id": "q01",
+  "type": "direct",
+  "reference_facts": [
+    "Диапазон задают равенство по первому столбцу a и неравенство по b, первому столбцу без условия равенства.",
+    "Условие по c можно проверить по индексу, но оно не сужает диапазон сканирования."
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 34,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+      "excerpt": "The exact rule is that equality constraints",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index."
+    },
+    {
+      "path": "indexes/indexes-multicolumn.md",
+      "start": 34,
+      "end": 34,
+      "url": "https://www.postgresql.org/docs/17/indexes-multicolumn.html",
+      "excerpt": "Constraints on columns to the right of these columns",
+      "text": "A multicolumn B-tree index can be used with query conditions that involve any subset of the index's columns, but the index is most efficient when there are constraints on the leading (leftmost) columns. The exact rule is that equality constraints on leading columns, plus any inequality constraints on the first column that does not have an equality constraint, will be used to limit the portion of the index that is scanned. Constraints on columns to the right of these columns are checked in the index, so they save visits to the table proper, but they do not reduce the portion of the index that has to be scanned. For example, given an index on `(a, b, c)` and a query condition `WHERE a = 5 AND b >= 42 AND c < 77`, the index would have to be scanned from the first entry with `a` = 5 and `b` = 42 up through the last entry with `a` = 5. Index entries with `c` >= 77 would be skipped, but they'd still have to be scanned through. This index could in principle be used for queries that have constraints on `b` and/or `c` with no constraint on `a` — but the entire index would have to be scanned, so in most cases the planner would prefer a sequential table scan over using the index."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 1,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 1,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "question": "Все запрошенные значения уже лежат в индексе, но при Index Only Scan PostgreSQL всё равно читает страницы таблицы. Что именно он проверяет и когда без чтения таблицы не обойтись?",
+  "answer": {
+    "answer": "При Index Only Scan PostgreSQL проверяет бит в карте видимости (visibility map) для соответствующей страницы кучи (heap). Если бит установлен, это означает, что все строки на этой странице достаточно старые и видны всем текущим и будущим транзакциям, поэтому данные можно вернуть без обращения к таблице. Обращение к таблице (heap) обязательно, если бит в карте видимости не установлен, что происходит, если строка таблицы была недавно изменена. В этом случае необходимо посетить запись в куче, чтобы определить, видна ли она в соответствии с MVCC-снимком запроса, так как информация о видимости хранится только в записях кучи, а не в индексе.",
+    "source_ids": [
+      "indexes/indexes-index-only-scans.md:L32-L33"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"При Index Only Scan PostgreSQL проверяет бит в карте видимости (visibility map) для соответствующей страницы кучи (heap). Если бит установлен, это означает, что все строки на этой странице достаточно старые и видны всем текущим и будущим транзакциям, поэтому данные можно вернуть без обращения к таблице. Обращение к таблице (heap) обязательно, если бит в карте видимости не установлен, что происходит, если строка таблицы была недавно изменена. В этом случае необходимо посетить запись в куче, чтобы определить, видна ли она в соответствии с MVCC-снимком запроса, так как информация о видимости хранится только в записях кучи, а не в индексе.\",\n  \"source_ids\": [\n    \"indexes/indexes-index-only-scans.md:L32-L33\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-index-only-scans.md:L32-L33",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 32,
+      "end": 33,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "If these two fundamental requirements are met, then all the data values required by the query are available from the index, so an index-only scan is physically possible. But there is an additional requirement for any table scan in PostgreSQL: it must verify that each retrieved row be “visible” to the query's MVCC snapshot, as discussed in [Chapter 13](https://www.postgresql.org/docs/17/mvcc.html). Visibility information is not stored in index entries, only in heap entries; so at first glance it would seem that every row retrieval would require a heap access anyway. And this is indeed the case, if the table row has been modified recently. However, for seldom-changing data there is a way around this problem. PostgreSQL tracks, for each page in a table's heap, whether all rows stored in that page are old enough to be visible to all current and future transactions. This information is stored in a bit in the table's visibility map. An index-only scan, after finding a candidate index entry, checks the visibility map bit for the corresponding heap page. If it's set, the row is known visible and so the data can be returned with no further work. If it's not set, the heap entry must be visited to find out whether it's visible, so no performance advantage is gained over a standard index scan. Even in the successful case, this approach trades visibility map accesses for heap accesses; but since the visibility map is four orders of magnitude smaller than the heap it describes, far less physical I/O is needed to access it. In most situations the visibility map remains cached in memory all the time.\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L6-L13",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 6,
+      "end": 13,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-INDEX-ONLY-SCANS\"></a>\n\n# 11.9. Index-Only Scans and Covering Indexes\n\nAll indexes in PostgreSQL are secondary indexes, meaning that each index is stored separately from the table's main data area (which is called the table's heap in PostgreSQL terminology). This means that in an ordinary index scan, each row retrieval requires fetching data from both the index and the heap. Furthermore, while the index entries that match a given indexable `WHERE` condition are usually close together in the index, the table rows they reference might be anywhere in the heap. The heap-access portion of an index scan thus involves a lot of random access into the heap, which can be slow, particularly on traditional rotating media. (As described in [Section 11.5](https://www.postgresql.org/docs/17/indexes-bitmap-scans.html), bitmap scans try to alleviate this cost by doing the heap accesses in sorted order, but that only goes so far.)\n\nTo solve this performance problem, PostgreSQL supports index-only scans, which can answer queries from an index alone without any heap access. The basic idea is to return values directly out of each index entry instead of consulting the associated heap entry. There are two fundamental restrictions on when this method can be used:\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L76-L96",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 76,
+      "end": 96,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "as an index-only scan; and this is very attractive if `f()` is an expensive-to-compute function. However, PostgreSQL's planner is currently not very smart about such cases. It considers a query to be potentially executable by index-only scan only when all columns needed by the query are available from the index. In this example, `x` is not needed except in the context `f(x)`, but the planner does not notice that and concludes that an index-only scan is not possible. If an index-only scan seems sufficiently worthwhile, this can be worked around by adding `x` as an included column, for example\n\n```sql\nCREATE INDEX tab_f_x ON tab (f(x)) INCLUDE (x);\n```\n\nAn additional caveat, if the goal is to avoid recalculating `f(x)`, is that the planner won't necessarily match uses of `f(x)` that aren't in indexable `WHERE` clauses to the index column. It will usually get this right in simple queries such as shown above, but not in queries that involve joins. These deficiencies may be remedied in future versions of PostgreSQL.\n\nPartial indexes also have interesting interactions with index-only scans. Consider the partial index shown in [Example 11.3](https://www.postgresql.org/docs/17/indexes-partial.html#INDEXES-PARTIAL-EX3):\n\n```sql\nCREATE UNIQUE INDEX tests_success_constraint ON tests (subject, target)\n    WHERE success;\n```\n\nIn principle, we could do an index-only scan on this index to satisfy a query like\n\n```sql\nSELECT target FROM tests WHERE subject = 'some-subject' AND success;\n```\n"
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L97-L97",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 97,
+      "end": 97,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "But there's a problem: the `WHERE` clause refers to `success` which is not available as a result column of the index. Nonetheless, an index-only scan is possible because the plan does not need to recheck that part of the `WHERE` clause at run time: all entries found in the index necessarily have `success = true` so this need not be explicitly checked in the plan. PostgreSQL versions 9.6 and later will recognize such cases and allow index-only scans to be generated, but older versions will not."
+    },
+    {
+      "id": "indexes/indexes-examine.md:L22-L25",
+      "path": "indexes/indexes-examine.md",
+      "start": 22,
+      "end": 25,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- When indexes are not used, it can be useful for testing to force their use. There are run-time parameters that can turn off various plan types (see [Section 19.7.1](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-ENABLE)). For instance, turning off sequential scans (`enable_seqscan`) and nested-loop joins (`enable_nestloop`), which are the most basic plans, will force the system to use a different plan. If the system still chooses a sequential scan or nested-loop join then there is probably a more fundamental reason why the index is not being used; for example, the query condition does not match the index. (What kind of query can use what kind of index is explained in the previous sections.)\n\n- If forcing index usage does use the index, then there are two possibilities: Either the system is right and using the index is indeed not appropriate, or the cost estimates of the query plans are not reflecting reality. So you should time your query with and without indexes. The `EXPLAIN ANALYZE` command can be useful here.\n"
+    }
+  ],
+  "context_chars": 6815,
+  "elapsed_s": 1.8024,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Все запрошенные значения уже лежат в индексе, но при Index Only Scan PostgreSQL всё равно читает страницы таблицы. Что именно он проверяет и когда без чтения таблицы не обойтись?"
+    },
+    {
+      "t": 0.032,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "indexes/indexes-index-only-scans.md:L32-L33",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 32,
+          "end": 33,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8594309091567993
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L6-L13",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.858697772026062
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L76-L96",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 76,
+          "end": 96,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8496958017349243
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L97-L97",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 97,
+          "end": 97,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8490175008773804
+        },
+        {
+          "id": "indexes/indexes-examine.md:L22-L25",
+          "path": "indexes/indexes-examine.md",
+          "start": 22,
+          "end": 25,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8466556072235107
+        }
+      ]
+    },
+    {
+      "t": 0.032,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L32-L33",
+        "indexes/indexes-index-only-scans.md:L6-L13",
+        "indexes/indexes-index-only-scans.md:L76-L96",
+        "indexes/indexes-index-only-scans.md:L97-L97",
+        "indexes/indexes-examine.md:L22-L25"
+      ],
+      "chars": 6815,
+      "budget": 8000
+    },
+    {
+      "t": 0.032,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 1.802,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-index-only-scans.md:L32-L33",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 32,
+      "end": 33,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "If these two fundamental requirements are met, then all the data values required by the query are available from the index, so an index-only scan is physically possible. But there is an additional requirement for any table scan in PostgreSQL: it must verify that each retrieved row be “visible” to the query's MVCC snapshot, as discussed in [Chapter 13](https://www.postgresql.org/docs/17/mvcc.html). Visibility information is not stored in index entries, only in heap entries; so at first glance it would seem that every row retrieval would require a heap access anyway. And this is indeed the case, if the table row has been modified recently. However, for seldom-changing data there is a way around this problem. PostgreSQL tracks, for each page in a table's heap, whether all rows stored in that page are old enough to be visible to all current and future transactions. This information is stored in a bit in the table's visibility map. An index-only scan, after finding a candidate index entry, checks the visibility map bit for the corresponding heap page. If it's set, the row is known visible and so the data can be returned with no further work. If it's not set, the heap entry must be visited to find out whether it's visible, so no performance advantage is gained over a standard index scan. Even in the successful case, this approach trades visibility map accesses for heap accesses; but since the visibility map is four orders of magnitude smaller than the heap it describes, far less physical I/O is needed to access it. In most situations the visibility map remains cached in memory all the time.\n"
+    }
+  ],
+  "id": "q07",
+  "type": "paraphrased",
+  "reference_facts": [
+    "Для проверки видимости по MVCC сканирование проверяет бит страницы таблицы в карте видимости.",
+    "Если бит не установлен, видимость строки нужно проверить в самой таблице."
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 32,
+      "end": 32,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+      "excerpt": "checks the visibility map bit for the corresponding heap page",
+      "text": "If these two fundamental requirements are met, then all the data values required by the query are available from the index, so an index-only scan is physically possible. But there is an additional requirement for any table scan in PostgreSQL: it must verify that each retrieved row be “visible” to the query's MVCC snapshot, as discussed in [Chapter 13](https://www.postgresql.org/docs/17/mvcc.html). Visibility information is not stored in index entries, only in heap entries; so at first glance it would seem that every row retrieval would require a heap access anyway. And this is indeed the case, if the table row has been modified recently. However, for seldom-changing data there is a way around this problem. PostgreSQL tracks, for each page in a table's heap, whether all rows stored in that page are old enough to be visible to all current and future transactions. This information is stored in a bit in the table's visibility map. An index-only scan, after finding a candidate index entry, checks the visibility map bit for the corresponding heap page. If it's set, the row is known visible and so the data can be returned with no further work. If it's not set, the heap entry must be visited to find out whether it's visible, so no performance advantage is gained over a standard index scan. Even in the successful case, this approach trades visibility map accesses for heap accesses; but since the visibility map is four orders of magnitude smaller than the heap it describes, far less physical I/O is needed to access it. In most situations the visibility map remains cached in memory all the time."
+    },
+    {
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 32,
+      "end": 32,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html",
+      "excerpt": "the heap entry must be visited to find out whether it's visible",
+      "text": "If these two fundamental requirements are met, then all the data values required by the query are available from the index, so an index-only scan is physically possible. But there is an additional requirement for any table scan in PostgreSQL: it must verify that each retrieved row be “visible” to the query's MVCC snapshot, as discussed in [Chapter 13](https://www.postgresql.org/docs/17/mvcc.html). Visibility information is not stored in index entries, only in heap entries; so at first glance it would seem that every row retrieval would require a heap access anyway. And this is indeed the case, if the table row has been modified recently. However, for seldom-changing data there is a way around this problem. PostgreSQL tracks, for each page in a table's heap, whether all rows stored in that page are old enough to be visible to all current and future transactions. This information is stored in a bit in the table's visibility map. An index-only scan, after finding a candidate index entry, checks the visibility map bit for the corresponding heap page. If it's set, the row is known visible and so the data can be returned with no further work. If it's not set, the heap entry must be visited to find out whether it's visible, so no performance advantage is gained over a standard index scan. Even in the successful case, this approach trades visibility map accesses for heap accesses; but since the visibility map is four orders of magnitude smaller than the heap it describes, far less physical I/O is needed to access it. In most situations the visibility map remains cached in memory all the time."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 1,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 1,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

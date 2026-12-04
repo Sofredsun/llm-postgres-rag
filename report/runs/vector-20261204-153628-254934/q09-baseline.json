@@ -1,0 +1,240 @@
+{
+  "question": "Что показывает оценка rows в выводе EXPLAIN PostgreSQL, что означают два числа в cost и в каких единицах выражена стоимость?",
+  "answer": {
+    "answer": "Оценка rows в выводе EXPLAIN показывает количество строк, которые, по оценке планировщика, будут выданы (emitted) данным узлом плана, а не количество строк, обработанных или просканированных. Два числа в поле cost означают: первое — оценочная стоимость запуска (start-up cost), то есть время, затраченное до начала вывода данных; второе — оценочная общая стоимость (total cost), рассчитанная при условии полного выполнения узла. Стоимость выражена в произвольных единицах, определенных параметрами стоимости планировщика, где традиционно за единицу принимается стоимость чтения страницы с диска (seq_page_cost = 1.0).",
+    "source_ids": [
+      "query-plans/using-explain.md:L32-L43",
+      "query-plans/using-explain.md:L44-L63",
+      "query-plans/using-explain.md:L375-L380"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Оценка rows в выводе EXPLAIN показывает количество строк, которые, по оценке планировщика, будут выданы (emitted) данным узлом плана, а не количество строк, обработанных или просканированных. Два числа в поле cost означают: первое — оценочная стоимость запуска (start-up cost), то есть время, затраченное до начала вывода данных; второе — оценочная общая стоимость (total cost), рассчитанная при условии полного выполнения узла. Стоимость выражена в произвольных единицах, определенных параметрами стоимости планировщика, где традиционно за единицу принимается стоимость чтения страницы с диска (seq_page_cost = 1.0).\",\n  \"source_ids\": [\n    \"query-plans/using-explain.md:L32-L43\",\n    \"query-plans/using-explain.md:L44-L63\",\n    \"query-plans/using-explain.md:L375-L380\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "query-plans/using-explain.md:L375-L380",
+      "path": "query-plans/using-explain.md",
+      "start": 375,
+      "end": 380,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Note that the “actual time” values are in milliseconds of real time, whereas the `cost` estimates are expressed in arbitrary units; so they are unlikely to match up. The thing that's usually most important to look for is whether the estimated row counts are reasonably close to reality. In this example the estimates were all dead-on, but that's quite unusual in practice.\n\nIn some query plans, it is possible for a subplan node to be executed more than once. For example, the inner index scan will be executed once per outer row in the above nested-loop plan. In such cases, the `loops` value reports the total number of executions of the node, and the actual time and rows values shown are averages per-execution. This is done to make the numbers comparable with the way that the cost estimates are shown. Multiply by the `loops` value to get the total time actually spent in the node. In the above example, we spent a total of 0.030 milliseconds executing the index scans on `tenk2`.\n\nIn some cases `EXPLAIN ANALYZE` shows additional execution statistics beyond the plan node execution times and row counts. For example, Sort and Hash nodes provide extra information:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L32-L43",
+      "path": "query-plans/using-explain.md",
+      "start": 32,
+      "end": 43,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "Since this query has no `WHERE` clause, it must scan all the rows of the table, so the planner has chosen to use a simple sequential scan plan. The numbers that are quoted in parentheses are (left to right):\n\n- Estimated start-up cost. This is the time expended before the output phase can begin, e.g., time to do the sorting in a sort node.\n\n- Estimated total cost. This is stated on the assumption that the plan node is run to completion, i.e., all available rows are retrieved. In practice a node's parent node might stop short of reading all available rows (see the `LIMIT` example below).\n\n- Estimated number of rows output by this plan node. Again, the node is assumed to be run to completion.\n\n- Estimated average width of rows output by this plan node (in bytes).\n\nThe costs are measured in arbitrary units determined by the planner's cost parameters (see [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). Traditional practice is to measure the costs in units of disk page fetches; that is, [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST) is conventionally set to `1.0` and the other cost parameters are set relative to that. The examples in this section are run with the default cost parameters.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L44-L63",
+      "path": "query-plans/using-explain.md",
+      "start": 44,
+      "end": 63,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "It's important to understand that the cost of an upper-level node includes the cost of all its child nodes. It's also important to realize that the cost only reflects things that the planner cares about. In particular, the cost does not consider the time spent to convert output values to text form or to transmit them to the client, which could be important factors in the real elapsed time; but the planner ignores those costs because it cannot change them by altering the plan. (Every correct plan will output the same row set, we trust.)\n\nThe `rows` value is a little tricky because it is not the number of rows processed or scanned by the plan node, but rather the number emitted by the node. This is often less than the number scanned, as a result of filtering by any `WHERE`-clause conditions that are being applied at the node. Ideally the top-level rows estimate will approximate the number of rows actually returned, updated, or deleted by the query.\n\nReturning to our example:\n\n```text\nEXPLAIN SELECT * FROM tenk1;\n\n                         QUERY PLAN\n-------------------------------------------------------------\n Seq Scan on tenk1  (cost=0.00..445.00 rows=10000 width=244)\n```\n\nThese numbers are derived very straightforwardly. If you do:\n\n```sql\nSELECT relpages, reltuples FROM pg_class WHERE relname = 'tenk1';\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L6-L15",
+      "path": "query-plans/using-explain.md",
+      "start": 6,
+      "end": 15,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"USING-EXPLAIN\"></a>\n\n# 14.1. Using `EXPLAIN`\n\nPostgreSQL devises a query plan for each query it receives. Choosing the right plan to match the query structure and the properties of the data is absolutely critical for good performance, so the system includes a complex planner that tries to choose good plans. You can use the [`EXPLAIN`](https://www.postgresql.org/docs/17/sql-explain.html) command to see what query plan the planner creates for any query. Plan-reading is an art that requires some experience to master, but this section attempts to cover the basics.\n\nExamples in this section are drawn from the regression test database after doing a `VACUUM ANALYZE`, using v17 development sources. You should be able to get similar results if you try the examples yourself, but your estimated costs and row counts might vary slightly because `ANALYZE`'s statistics are random samples rather than exact, and because costs are inherently somewhat platform-dependent.\n\nThe examples use `EXPLAIN`'s default “text” output format, which is compact and convenient for humans to read. If you want to feed `EXPLAIN`'s output to a program for further analysis, you should use one of its machine-readable output formats (XML, JSON, or YAML) instead.\n"
+    },
+    {
+      "id": "indexes/indexes-examine.md:L26-L28",
+      "path": "indexes/indexes-examine.md",
+      "start": 26,
+      "end": 28,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+      "source_type": "postgresql_documentation",
+      "text": "- If it turns out that the cost estimates are wrong, there are, again, two possibilities. The total cost is computed from the per-row costs of each plan node times the selectivity estimate of the plan node. The costs estimated for the plan nodes can be adjusted via run-time parameters (described in [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). An inaccurate selectivity estimate is due to insufficient statistics. It might be possible to improve this by tuning the statistics-gathering parameters (see [ALTER TABLE](https://www.postgresql.org/docs/17/sql-altertable.html)).\n\n  If you do not succeed in adjusting the costs to be more appropriate, then you might have to resort to forcing index usage explicitly. You might also want to contact the PostgreSQL developers to examine the issue."
+    }
+  ],
+  "context_chars": 6616,
+  "elapsed_s": 2.1773,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Что показывает оценка rows в выводе EXPLAIN PostgreSQL, что означают два числа в cost и в каких единицах выражена стоимость?"
+    },
+    {
+      "t": 0.04,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L375-L380",
+          "path": "query-plans/using-explain.md",
+          "start": 375,
+          "end": 380,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8436397314071655
+        },
+        {
+          "id": "query-plans/using-explain.md:L32-L43",
+          "path": "query-plans/using-explain.md",
+          "start": 32,
+          "end": 43,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8367607593536377
+        },
+        {
+          "id": "query-plans/using-explain.md:L44-L63",
+          "path": "query-plans/using-explain.md",
+          "start": 44,
+          "end": 63,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8347457647323608
+        },
+        {
+          "id": "query-plans/using-explain.md:L6-L15",
+          "path": "query-plans/using-explain.md",
+          "start": 6,
+          "end": 15,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN",
+          "source_type": "postgresql_documentation",
+          "score": 0.833935558795929
+        },
+        {
+          "id": "indexes/indexes-examine.md:L26-L28",
+          "path": "indexes/indexes-examine.md",
+          "start": 26,
+          "end": 28,
+          "url": "https://www.postgresql.org/docs/17/indexes-examine.html#INDEXES-EXAMINE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8302353024482727
+        }
+      ]
+    },
+    {
+      "t": 0.04,
+      "step": "context",
+      "ids": [
+        "query-plans/using-explain.md:L375-L380",
+        "query-plans/using-explain.md:L32-L43",
+        "query-plans/using-explain.md:L44-L63",
+        "query-plans/using-explain.md:L6-L15",
+        "indexes/indexes-examine.md:L26-L28"
+      ],
+      "chars": 6616,
+      "budget": 8000
+    },
+    {
+      "t": 0.04,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 2.177,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "query-plans/using-explain.md:L32-L43",
+      "path": "query-plans/using-explain.md",
+      "start": 32,
+      "end": 43,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "Since this query has no `WHERE` clause, it must scan all the rows of the table, so the planner has chosen to use a simple sequential scan plan. The numbers that are quoted in parentheses are (left to right):\n\n- Estimated start-up cost. This is the time expended before the output phase can begin, e.g., time to do the sorting in a sort node.\n\n- Estimated total cost. This is stated on the assumption that the plan node is run to completion, i.e., all available rows are retrieved. In practice a node's parent node might stop short of reading all available rows (see the `LIMIT` example below).\n\n- Estimated number of rows output by this plan node. Again, the node is assumed to be run to completion.\n\n- Estimated average width of rows output by this plan node (in bytes).\n\nThe costs are measured in arbitrary units determined by the planner's cost parameters (see [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). Traditional practice is to measure the costs in units of disk page fetches; that is, [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST) is conventionally set to `1.0` and the other cost parameters are set relative to that. The examples in this section are run with the default cost parameters.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L44-L63",
+      "path": "query-plans/using-explain.md",
+      "start": 44,
+      "end": 63,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "It's important to understand that the cost of an upper-level node includes the cost of all its child nodes. It's also important to realize that the cost only reflects things that the planner cares about. In particular, the cost does not consider the time spent to convert output values to text form or to transmit them to the client, which could be important factors in the real elapsed time; but the planner ignores those costs because it cannot change them by altering the plan. (Every correct plan will output the same row set, we trust.)\n\nThe `rows` value is a little tricky because it is not the number of rows processed or scanned by the plan node, but rather the number emitted by the node. This is often less than the number scanned, as a result of filtering by any `WHERE`-clause conditions that are being applied at the node. Ideally the top-level rows estimate will approximate the number of rows actually returned, updated, or deleted by the query.\n\nReturning to our example:\n\n```text\nEXPLAIN SELECT * FROM tenk1;\n\n                         QUERY PLAN\n-------------------------------------------------------------\n Seq Scan on tenk1  (cost=0.00..445.00 rows=10000 width=244)\n```\n\nThese numbers are derived very straightforwardly. If you do:\n\n```sql\nSELECT relpages, reltuples FROM pg_class WHERE relname = 'tenk1';\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L375-L380",
+      "path": "query-plans/using-explain.md",
+      "start": 375,
+      "end": 380,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Note that the “actual time” values are in milliseconds of real time, whereas the `cost` estimates are expressed in arbitrary units; so they are unlikely to match up. The thing that's usually most important to look for is whether the estimated row counts are reasonably close to reality. In this example the estimates were all dead-on, but that's quite unusual in practice.\n\nIn some query plans, it is possible for a subplan node to be executed more than once. For example, the inner index scan will be executed once per outer row in the above nested-loop plan. In such cases, the `loops` value reports the total number of executions of the node, and the actual time and rows values shown are averages per-execution. This is done to make the numbers comparable with the way that the cost estimates are shown. Multiply by the `loops` value to get the total time actually spent in the node. In the above example, we spent a total of 0.030 milliseconds executing the index scans on `tenk2`.\n\nIn some cases `EXPLAIN ANALYZE` shows additional execution statistics beyond the plan node execution times and row counts. For example, Sort and Hash nodes provide extra information:\n"
+    }
+  ],
+  "id": "q09",
+  "type": "direct",
+  "reference_facts": [
+    "Оценка rows показывает, сколько строк узел выдаст после фильтрации.",
+    "Первое число в cost оценивает работу до начала выдачи строк.",
+    "Второе число в cost оценивает полную стоимость при выполнении узла до конца.",
+    "Стоимость выражается в условных единицах планировщика."
+  ],
+  "reference_passages": [
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 46,
+      "end": 46,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "excerpt": "the number emitted by the node",
+      "text": "The `rows` value is a little tricky because it is not the number of rows processed or scanned by the plan node, but rather the number emitted by the node. This is often less than the number scanned, as a result of filtering by any `WHERE`-clause conditions that are being applied at the node. Ideally the top-level rows estimate will approximate the number of rows actually returned, updated, or deleted by the query."
+    },
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 34,
+      "end": 34,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "excerpt": "Estimated start-up cost",
+      "text": "- Estimated start-up cost. This is the time expended before the output phase can begin, e.g., time to do the sorting in a sort node."
+    },
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 36,
+      "end": 36,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "excerpt": "Estimated total cost",
+      "text": "- Estimated total cost. This is stated on the assumption that the plan node is run to completion, i.e., all available rows are retrieved. In practice a node's parent node might stop short of reading all available rows (see the `LIMIT` example below)."
+    },
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 42,
+      "end": 42,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "excerpt": "The costs are measured in arbitrary units",
+      "text": "The costs are measured in arbitrary units determined by the planner's cost parameters (see [Section 19.7.2](https://www.postgresql.org/docs/17/runtime-config-query.html#RUNTIME-CONFIG-QUERY-CONSTANTS)). Traditional practice is to measure the costs in units of disk page fetches; that is, [seq_page_cost](https://www.postgresql.org/docs/17/runtime-config-query.html#GUC-SEQ-PAGE-COST) is conventionally set to `1.0` and the other cost parameters are set relative to that. The examples in this section are run with the default cost parameters."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 4,
+    "evidence_in_context": 4,
+    "evidence_cited": 4,
+    "citations": 3,
+    "relevant_citations": 2,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

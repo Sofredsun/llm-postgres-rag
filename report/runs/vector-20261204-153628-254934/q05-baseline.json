@@ -1,0 +1,212 @@
+{
+  "question": "Я ищу строки по приведённому к нижнему регистру col1 через WHERE lower(col1) = 'value'. Что индексировать и придётся ли заново вычислять lower(col1) при поиске, вставке или обновлении строки?",
+  "answer": {
+    "answer": "Для ускорения запроса WHERE lower(col1) = 'value' необходимо создать индекс на выражение lower(col1), например: CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1)). При поиске (SELECT) выражение lower(col1) не вычисляется заново, так как его результат уже хранится в индексе, и система рассматривает запрос как сравнение с константой. Однако при вставке (INSERT) и обновлении (UPDATE, за исключением non-HOT) выражение lower(col1) вычисляется для каждой строки, чтобы поддерживать актуальность индекса.",
+    "source_ids": [
+      "indexes/indexes-expressional.md:L6-L39",
+      "indexes/indexes-expressional.md:L40-L40"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Для ускорения запроса WHERE lower(col1) = 'value' необходимо создать индекс на выражение lower(col1), например: CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1)). При поиске (SELECT) выражение lower(col1) не вычисляется заново, так как его результат уже хранится в индексе, и система рассматривает запрос как сравнение с константой. Однако при вставке (INSERT) и обновлении (UPDATE, за исключением non-HOT) выражение lower(col1) вычисляется для каждой строки, чтобы поддерживать актуальность индекса.\",\n  \"source_ids\": [\n    \"indexes/indexes-expressional.md:L6-L39\",\n    \"indexes/indexes-expressional.md:L40-L40\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-expressional.md:L6-L39",
+      "path": "indexes/indexes-expressional.md",
+      "start": 6,
+      "end": 39,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-EXPRESSIONAL\"></a>\n\n# 11.7. Indexes on Expressions\n\nAn index column need not be just a column of the underlying table, but can be a function or scalar expression computed from one or more columns of the table. This feature is useful to obtain fast access to tables based on the results of computations.\n\nFor example, a common way to do case-insensitive comparisons is to use the `lower` function:\n\n```sql\nSELECT * FROM test1 WHERE lower(col1) = 'value';\n```\n\nThis query can use an index if one has been defined on the result of the `lower(col1)` function:\n\n```sql\nCREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));\n```\n\nIf we were to declare this index `UNIQUE`, it would prevent creation of rows whose `col1` values differ only in case, as well as rows whose `col1` values are actually identical. Thus, indexes on expressions can be used to enforce constraints that are not definable as simple unique constraints.\n\nAs another example, if one often does queries like:\n\n```sql\nSELECT * FROM people WHERE (first_name || ' ' || last_name) = 'John Smith';\n```\n\nthen it might be worth creating an index like this:\n\n```sql\nCREATE INDEX people_names ON people ((first_name || ' ' || last_name));\n```\n\nThe syntax of the `CREATE INDEX` command normally requires writing parentheses around index expressions, as shown in the second example. The parentheses can be omitted when the expression is just a function call, as in the first example.\n"
+    },
+    {
+      "id": "indexes/indexes-expressional.md:L40-L40",
+      "path": "indexes/indexes-expressional.md",
+      "start": 40,
+      "end": 40,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "Index expressions are relatively expensive to maintain, because the derived expression(s) must be computed for each row insertion and [non-HOT update](https://www.postgresql.org/docs/17/storage-hot.html). However, the index expressions are not recomputed during an indexed search, since they are already stored in the index. In both examples above, the system sees the query as just `WHERE indexedcolumn = 'constant'` and so the speed of the search is equivalent to any other simple index query. Thus, indexes on expressions are useful when retrieval speed is more important than insertion and update speed."
+    },
+    {
+      "id": "indexes/indexes-collations.md:L6-L39",
+      "path": "indexes/indexes-collations.md",
+      "start": 6,
+      "end": 39,
+      "url": "https://www.postgresql.org/docs/17/indexes-collations.html#INDEXES-COLLATIONS",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-COLLATIONS\"></a>\n\n# 11.11. Indexes and Collations\n\nAn index can support only one collation per index column. If multiple collations are of interest, multiple indexes may be needed.\n\nConsider these statements:\n\n```sql\nCREATE TABLE test1c (\n    id integer,\n    content varchar COLLATE \"x\"\n);\n\nCREATE INDEX test1c_content_index ON test1c (content);\n```\n\nThe index automatically uses the collation of the underlying column. So a query of the form\n\n```sql\nSELECT * FROM test1c WHERE content > constant;\n```\n\ncould use the index, because the comparison will by default use the collation of the column. However, this index cannot accelerate queries that involve some other collation. So if queries of the form, say,\n\n```sql\nSELECT * FROM test1c WHERE content > constant COLLATE \"y\";\n```\n\nare also of interest, an additional index could be created that supports the `\"y\"` collation, like this:\n\n```sql\nCREATE INDEX test1c_content_y_index ON test1c (content COLLATE \"y\");\n```"
+    },
+    {
+      "id": "query-plans/using-explain.md:L98-L122",
+      "path": "query-plans/using-explain.md",
+      "start": 98,
+      "end": 122,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND stringu1 = 'xxx';\n\n                                  QUERY PLAN\n-------------------------------------------------------------------​-----------\n Bitmap Heap Scan on tenk1  (cost=5.04..225.20 rows=1 width=244)\n   Recheck Cond: (unique1 < 100)\n   Filter: (stringu1 = 'xxx'::name)\n   ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n         Index Cond: (unique1 < 100)\n```\n\nThe added condition `stringu1 = 'xxx'` reduces the output row count estimate, but not the cost because we still have to visit the same set of rows. That's because the `stringu1` clause cannot be applied as an index condition, since this index is only on the `unique1` column. Instead it is applied as a filter on the rows retrieved using the index. Thus the cost has actually gone up slightly to reflect this extra checking.\n\nIn some cases the planner will prefer a “simple” index scan plan:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 = 42;\n\n                                 QUERY PLAN\n-------------------------------------------------------------------​----------\n Index Scan using tenk1_unique1 on tenk1  (cost=0.29..8.30 rows=1 width=244)\n   Index Cond: (unique1 = 42)\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    }
+  ],
+  "context_chars": 6373,
+  "elapsed_s": 2.0566,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Я ищу строки по приведённому к нижнему регистру col1 через WHERE lower(col1) = 'value'. Что индексировать и придётся ли заново вычислять lower(col1) при поиске, вставке или обновлении строки?"
+    },
+    {
+      "t": 0.079,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "indexes/indexes-expressional.md:L6-L39",
+          "path": "indexes/indexes-expressional.md",
+          "start": 6,
+          "end": 39,
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8316923379898071
+        },
+        {
+          "id": "indexes/indexes-expressional.md:L40-L40",
+          "path": "indexes/indexes-expressional.md",
+          "start": 40,
+          "end": 40,
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8190351724624634
+        },
+        {
+          "id": "indexes/indexes-collations.md:L6-L39",
+          "path": "indexes/indexes-collations.md",
+          "start": 6,
+          "end": 39,
+          "url": "https://www.postgresql.org/docs/17/indexes-collations.html#INDEXES-COLLATIONS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8189815878868103
+        },
+        {
+          "id": "query-plans/using-explain.md:L98-L122",
+          "path": "query-plans/using-explain.md",
+          "start": 98,
+          "end": 122,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8164197206497192
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.812652587890625
+        }
+      ]
+    },
+    {
+      "t": 0.079,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-expressional.md:L6-L39",
+        "indexes/indexes-expressional.md:L40-L40",
+        "indexes/indexes-collations.md:L6-L39",
+        "query-plans/using-explain.md:L98-L122",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "chars": 6373,
+      "budget": 8000
+    },
+    {
+      "t": 0.079,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 2.056,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-expressional.md:L6-L39",
+      "path": "indexes/indexes-expressional.md",
+      "start": 6,
+      "end": 39,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-EXPRESSIONAL\"></a>\n\n# 11.7. Indexes on Expressions\n\nAn index column need not be just a column of the underlying table, but can be a function or scalar expression computed from one or more columns of the table. This feature is useful to obtain fast access to tables based on the results of computations.\n\nFor example, a common way to do case-insensitive comparisons is to use the `lower` function:\n\n```sql\nSELECT * FROM test1 WHERE lower(col1) = 'value';\n```\n\nThis query can use an index if one has been defined on the result of the `lower(col1)` function:\n\n```sql\nCREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));\n```\n\nIf we were to declare this index `UNIQUE`, it would prevent creation of rows whose `col1` values differ only in case, as well as rows whose `col1` values are actually identical. Thus, indexes on expressions can be used to enforce constraints that are not definable as simple unique constraints.\n\nAs another example, if one often does queries like:\n\n```sql\nSELECT * FROM people WHERE (first_name || ' ' || last_name) = 'John Smith';\n```\n\nthen it might be worth creating an index like this:\n\n```sql\nCREATE INDEX people_names ON people ((first_name || ' ' || last_name));\n```\n\nThe syntax of the `CREATE INDEX` command normally requires writing parentheses around index expressions, as shown in the second example. The parentheses can be omitted when the expression is just a function call, as in the first example.\n"
+    },
+    {
+      "id": "indexes/indexes-expressional.md:L40-L40",
+      "path": "indexes/indexes-expressional.md",
+      "start": 40,
+      "end": 40,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "Index expressions are relatively expensive to maintain, because the derived expression(s) must be computed for each row insertion and [non-HOT update](https://www.postgresql.org/docs/17/storage-hot.html). However, the index expressions are not recomputed during an indexed search, since they are already stored in the index. In both examples above, the system sees the query as just `WHERE indexedcolumn = 'constant'` and so the speed of the search is equivalent to any other simple index query. Thus, indexes on expressions are useful when retrieval speed is more important than insertion and update speed."
+    }
+  ],
+  "id": "q05",
+  "type": "paraphrased",
+  "reference_facts": [
+    "Нужен индекс по выражению lower(col1).",
+    "Выражение вычисляется при вставке строк и при обновлениях без HOT. При поиске используется значение, уже сохранённое в индексе."
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-expressional.md",
+      "start": 15,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+      "excerpt": "SELECT * FROM test1 WHERE lower(col1) = 'value';",
+      "text": "SELECT * FROM test1 WHERE lower(col1) = 'value';\n```\n\nThis query can use an index if one has been defined on the result of the `lower(col1)` function:\n\n```sql\nCREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));"
+    },
+    {
+      "path": "indexes/indexes-expressional.md",
+      "start": 40,
+      "end": 40,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+      "excerpt": "the index expressions are not recomputed during an indexed search",
+      "text": "Index expressions are relatively expensive to maintain, because the derived expression(s) must be computed for each row insertion and [non-HOT update](https://www.postgresql.org/docs/17/storage-hot.html). However, the index expressions are not recomputed during an indexed search, since they are already stored in the index. In both examples above, the system sees the query as just `WHERE indexedcolumn = 'constant'` and so the speed of the search is equivalent to any other simple index query. Thus, indexes on expressions are useful when retrieval speed is more important than insertion and update speed."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 2,
+    "evidence_in_context": 2,
+    "evidence_cited": 2,
+    "citations": 2,
+    "relevant_citations": 2,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

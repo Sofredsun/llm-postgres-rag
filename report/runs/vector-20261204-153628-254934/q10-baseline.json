@@ -1,0 +1,231 @@
+{
+  "question": "Как подготовить статистику перед проверкой использования индексов и как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?",
+  "answer": {
+    "answer": "Для проверки использования индексов и получения фактических данных с помощью EXPLAIN ANALYZE необходимо выполнить запрос внутри транзакции, чтобы иметь возможность откатить изменения. Сначала запускается команда BEGIN. Затем выполняется EXPLAIN ANALYZE UPDATE ...; Эта команда фактически выполняет запрос, поэтому в выводе будут отображены фактическое количество строк (rows) и время выполнения (Execution Time) для каждого узла плана, включая узел Update. После получения статистики изменения данных откатываются с помощью команды ROLLBACK. Обратите внимание, что время выполнения (Execution Time) включает время запуска и завершения исполнителя, а также время выполнения триггеров BEFORE, но не включает время парсинга, переписывания или планирования запроса.",
+    "source_ids": [
+      "query-plans/using-explain.md:L482-L502",
+      "query-plans/using-explain.md:L529-L532",
+      "query-plans/using-explain.md:L350-L374"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Для проверки использования индексов и получения фактических данных с помощью EXPLAIN ANALYZE необходимо выполнить запрос внутри транзакции, чтобы иметь возможность откатить изменения. Сначала запускается команда BEGIN. Затем выполняется EXPLAIN ANALYZE UPDATE ...; Эта команда фактически выполняет запрос, поэтому в выводе будут отображены фактическое количество строк (rows) и время выполнения (Execution Time) для каждого узла плана, включая узел Update. После получения статистики изменения данных откатываются с помощью команды ROLLBACK. Обратите внимание, что время выполнения (Execution Time) включает время запуска и завершения исполнителя, а также время выполнения триггеров BEFORE, но не включает время парсинга, переписывания или планирования запроса.\",\n  \"source_ids\": [\n    \"query-plans/using-explain.md:L482-L502\",\n    \"query-plans/using-explain.md:L529-L532\",\n    \"query-plans/using-explain.md:L350-L374\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "query-plans/using-explain.md:L482-L502",
+      "path": "query-plans/using-explain.md",
+      "start": 482,
+      "end": 502,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Keep in mind that because `EXPLAIN ANALYZE` actually runs the query, any side-effects will happen as usual, even though whatever results the query might output are discarded in favor of printing the `EXPLAIN` data. If you want to analyze a data-modifying query without changing your tables, you can roll the command back afterwards, for example:\n\n```text\nBEGIN;\n\nEXPLAIN ANALYZE UPDATE tenk1 SET hundred = hundred + 1 WHERE unique1 < 100;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------\n Update on tenk1  (cost=5.06..225.23 rows=0 width=0) (actual time=1.634..1.635 rows=0 loops=1)\n   ->  Bitmap Heap Scan on tenk1  (cost=5.06..225.23 rows=100 width=10) (actual time=0.065..0.141 rows=100 loops=1)\n         Recheck Cond: (unique1 < 100)\n         Heap Blocks: exact=90\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.031..0.031 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n Planning Time: 0.151 ms\n Execution Time: 1.856 ms\n\nROLLBACK;\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L529-L532",
+      "path": "query-plans/using-explain.md",
+      "start": 529,
+      "end": 532,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "The `Execution time` shown by `EXPLAIN ANALYZE` includes executor start-up and shut-down time, as well as the time to run any triggers that are fired, but it does not include parsing, rewriting, or planning time. Time spent executing `BEFORE` triggers, if any, is included in the time for the related Insert, Update, or Delete node; but time spent executing `AFTER` triggers is not counted there because `AFTER` triggers are fired after completion of the whole plan. The total time spent in each trigger (either `BEFORE` or `AFTER`) is also shown separately. Note that deferred constraint triggers will not be executed until end of transaction and are thus not considered at all by `EXPLAIN ANALYZE`.\n\nThe time shown for the top-level node does not include any time needed to convert the query's output data into displayable form or to send it to the client. While `EXPLAIN ANALYZE` will never send the data to the client, it can be told to convert the query's output data to displayable form and measure the time needed for that, by specifying the `SERIALIZE` option. That time will be shown separately, and it's also included in the total `Execution time`.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L375-L380",
+      "path": "query-plans/using-explain.md",
+      "start": 375,
+      "end": 380,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Note that the “actual time” values are in milliseconds of real time, whereas the `cost` estimates are expressed in arbitrary units; so they are unlikely to match up. The thing that's usually most important to look for is whether the estimated row counts are reasonably close to reality. In this example the estimates were all dead-on, but that's quite unusual in practice.\n\nIn some query plans, it is possible for a subplan node to be executed more than once. For example, the inner index scan will be executed once per outer row in the above nested-loop plan. In such cases, the `loops` value reports the total number of executions of the node, and the actual time and rows values shown are averages per-execution. This is done to make the numbers comparable with the way that the cost estimates are shown. Multiply by the `loops` value to get the total time actually spent in the node. In the above example, we spent a total of 0.030 milliseconds executing the index scans on `tenk2`.\n\nIn some cases `EXPLAIN ANALYZE` shows additional execution statistics beyond the plan node execution times and row counts. For example, Sort and Hash nodes provide extra information:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L507-L528",
+      "path": "query-plans/using-explain.md",
+      "start": 507,
+      "end": 528,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN UPDATE gtest_parent SET f1 = CURRENT_DATE WHERE f2 = 101;\n\n                                       QUERY PLAN\n-------------------------------------------------------------------​---------------------\n Update on gtest_parent  (cost=0.00..3.06 rows=0 width=0)\n   Update on gtest_child gtest_parent_1\n   Update on gtest_child2 gtest_parent_2\n   Update on gtest_child3 gtest_parent_3\n   ->  Append  (cost=0.00..3.06 rows=3 width=14)\n         ->  Seq Scan on gtest_child gtest_parent_1  (cost=0.00..1.01 rows=1 width=14)\n               Filter: (f2 = 101)\n         ->  Seq Scan on gtest_child2 gtest_parent_2  (cost=0.00..1.01 rows=1 width=14)\n               Filter: (f2 = 101)\n         ->  Seq Scan on gtest_child3 gtest_parent_3  (cost=0.00..1.01 rows=1 width=14)\n               Filter: (f2 = 101)\n```\n\nIn this example the Update node needs to consider three child tables, but not the originally-mentioned partitioned table (since that never stores any data). So there are three input scanning subplans, one per table. For clarity, the Update node is annotated to show the specific target tables that will be updated, in the same order as the corresponding subplans.\n\nThe `Planning time` shown by `EXPLAIN ANALYZE` is the time it took to generate the query plan from the parsed query and optimize it. It does not include parsing or rewriting.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L350-L374",
+      "path": "query-plans/using-explain.md",
+      "start": 350,
+      "end": 374,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"USING-EXPLAIN-ANALYZE\"></a>\n\n## 14.1.2. `EXPLAIN ANALYZE`\n\nIt is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:\n\n```text\nEXPLAIN ANALYZE SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 10 AND t1.unique2 = t2.unique2;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​--------------------------------------------------------------\n Nested Loop  (cost=4.65..118.50 rows=10 width=488) (actual time=0.017..0.051 rows=10 loops=1)\n   ->  Bitmap Heap Scan on tenk1 t1  (cost=4.36..39.38 rows=10 width=244) (actual time=0.009..0.017 rows=10 loops=1)\n         Recheck Cond: (unique1 < 10)\n         Heap Blocks: exact=10\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..4.36 rows=10 width=0) (actual time=0.004..0.004 rows=10 loops=1)\n               Index Cond: (unique1 < 10)\n   ->  Index Scan using tenk2_unique2 on tenk2 t2  (cost=0.29..7.90 rows=1 width=244) (actual time=0.003..0.003 rows=1 loops=10)\n         Index Cond: (unique2 = t1.unique2)\n Planning Time: 0.485 ms\n Execution Time: 0.073 ms\n```\n"
+    }
+  ],
+  "context_chars": 6976,
+  "elapsed_s": 2.1532,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "baseline",
+      "question": "Как подготовить статистику перед проверкой использования индексов и как с помощью EXPLAIN ANALYZE посмотреть фактическое число строк и время выполнения UPDATE, а затем откатить изменения данных?"
+    },
+    {
+      "t": 0.045,
+      "step": "retrieval",
+      "method": "vector",
+      "k": 5,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L482-L502",
+          "path": "query-plans/using-explain.md",
+          "start": 482,
+          "end": 502,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8540765643119812
+        },
+        {
+          "id": "query-plans/using-explain.md:L529-L532",
+          "path": "query-plans/using-explain.md",
+          "start": 529,
+          "end": 532,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.853901743888855
+        },
+        {
+          "id": "query-plans/using-explain.md:L375-L380",
+          "path": "query-plans/using-explain.md",
+          "start": 375,
+          "end": 380,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8504396080970764
+        },
+        {
+          "id": "query-plans/using-explain.md:L507-L528",
+          "path": "query-plans/using-explain.md",
+          "start": 507,
+          "end": 528,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.8443072438240051
+        },
+        {
+          "id": "query-plans/using-explain.md:L350-L374",
+          "path": "query-plans/using-explain.md",
+          "start": 350,
+          "end": 374,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.842074990272522
+        }
+      ]
+    },
+    {
+      "t": 0.046,
+      "step": "context",
+      "ids": [
+        "query-plans/using-explain.md:L482-L502",
+        "query-plans/using-explain.md:L529-L532",
+        "query-plans/using-explain.md:L375-L380",
+        "query-plans/using-explain.md:L507-L528",
+        "query-plans/using-explain.md:L350-L374"
+      ],
+      "chars": 6976,
+      "budget": 8000
+    },
+    {
+      "t": 0.046,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 2.153,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "query-plans/using-explain.md:L482-L502",
+      "path": "query-plans/using-explain.md",
+      "start": 482,
+      "end": 502,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "Keep in mind that because `EXPLAIN ANALYZE` actually runs the query, any side-effects will happen as usual, even though whatever results the query might output are discarded in favor of printing the `EXPLAIN` data. If you want to analyze a data-modifying query without changing your tables, you can roll the command back afterwards, for example:\n\n```text\nBEGIN;\n\nEXPLAIN ANALYZE UPDATE tenk1 SET hundred = hundred + 1 WHERE unique1 < 100;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------\n Update on tenk1  (cost=5.06..225.23 rows=0 width=0) (actual time=1.634..1.635 rows=0 loops=1)\n   ->  Bitmap Heap Scan on tenk1  (cost=5.06..225.23 rows=100 width=10) (actual time=0.065..0.141 rows=100 loops=1)\n         Recheck Cond: (unique1 < 100)\n         Heap Blocks: exact=90\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.031..0.031 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n Planning Time: 0.151 ms\n Execution Time: 1.856 ms\n\nROLLBACK;\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L529-L532",
+      "path": "query-plans/using-explain.md",
+      "start": 529,
+      "end": 532,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "The `Execution time` shown by `EXPLAIN ANALYZE` includes executor start-up and shut-down time, as well as the time to run any triggers that are fired, but it does not include parsing, rewriting, or planning time. Time spent executing `BEFORE` triggers, if any, is included in the time for the related Insert, Update, or Delete node; but time spent executing `AFTER` triggers is not counted there because `AFTER` triggers are fired after completion of the whole plan. The total time spent in each trigger (either `BEFORE` or `AFTER`) is also shown separately. Note that deferred constraint triggers will not be executed until end of transaction and are thus not considered at all by `EXPLAIN ANALYZE`.\n\nThe time shown for the top-level node does not include any time needed to convert the query's output data into displayable form or to send it to the client. While `EXPLAIN ANALYZE` will never send the data to the client, it can be told to convert the query's output data to displayable form and measure the time needed for that, by specifying the `SERIALIZE` option. That time will be shown separately, and it's also included in the total `Execution time`.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L350-L374",
+      "path": "query-plans/using-explain.md",
+      "start": 350,
+      "end": 374,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"USING-EXPLAIN-ANALYZE\"></a>\n\n## 14.1.2. `EXPLAIN ANALYZE`\n\nIt is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:\n\n```text\nEXPLAIN ANALYZE SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 10 AND t1.unique2 = t2.unique2;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​--------------------------------------------------------------\n Nested Loop  (cost=4.65..118.50 rows=10 width=488) (actual time=0.017..0.051 rows=10 loops=1)\n   ->  Bitmap Heap Scan on tenk1 t1  (cost=4.36..39.38 rows=10 width=244) (actual time=0.009..0.017 rows=10 loops=1)\n         Recheck Cond: (unique1 < 10)\n         Heap Blocks: exact=10\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..4.36 rows=10 width=0) (actual time=0.004..0.004 rows=10 loops=1)\n               Index Cond: (unique1 < 10)\n   ->  Index Scan using tenk2_unique2 on tenk2 t2  (cost=0.29..7.90 rows=1 width=244) (actual time=0.003..0.003 rows=1 loops=10)\n         Index Cond: (unique2 = t1.unique2)\n Planning Time: 0.485 ms\n Execution Time: 0.073 ms\n```\n"
+    }
+  ],
+  "id": "q10",
+  "type": "multi_source",
+  "reference_facts": [
+    "EXPLAIN ANALYZE действительно выполняет UPDATE и показывает фактическую статистику выполнения.",
+    "Выполните BEGIN, затем EXPLAIN ANALYZE UPDATE ... и после этого ROLLBACK для отката изменений.",
+    "Перед проверкой использования индексов выполните ANALYZE для таблицы, чтобы собрать статистику распределения значений для планировщика."
+  ],
+  "reference_passages": [
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 354,
+      "end": 354,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "excerpt": "displays the true row counts and true run time",
+      "text": "It is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:"
+    },
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 485,
+      "end": 500,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "excerpt": "BEGIN;",
+      "text": "BEGIN;\n\nEXPLAIN ANALYZE UPDATE tenk1 SET hundred = hundred + 1 WHERE unique1 < 100;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​-------------------------------------------------------------\n Update on tenk1  (cost=5.06..225.23 rows=0 width=0) (actual time=1.634..1.635 rows=0 loops=1)\n   ->  Bitmap Heap Scan on tenk1  (cost=5.06..225.23 rows=100 width=10) (actual time=0.065..0.141 rows=100 loops=1)\n         Recheck Cond: (unique1 < 100)\n         Heap Blocks: exact=90\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.031..0.031 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n Planning Time: 0.151 ms\n Execution Time: 1.856 ms\n\nROLLBACK;"
+    },
+    {
+      "path": "indexes/indexes-examine.md",
+      "start": 14,
+      "end": 14,
+      "url": "https://www.postgresql.org/docs/17/indexes-examine.html",
+      "excerpt": "Always run [ANALYZE]",
+      "text": "- Always run [ANALYZE](https://www.postgresql.org/docs/17/sql-analyze.html) first. This command collects statistics about the distribution of the values in the table. This information is required to estimate the number of rows returned by a query, which is needed by the planner to assign realistic costs to each possible query plan. In absence of any real statistics, some default values are assumed, which are almost certain to be inaccurate. Examining an application's index usage without having run `ANALYZE` is therefore a lost cause. See [Section 24.1.3](https://www.postgresql.org/docs/17/routine-vacuuming.html#VACUUM-FOR-STATISTICS) and [Section 24.1.6](https://www.postgresql.org/docs/17/routine-vacuuming.html#AUTOVACUUM) for more information."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "partial",
+    "status_matches_reference_context": false,
+    "evidence_total": 3,
+    "evidence_in_context": 2,
+    "evidence_cited": 2,
+    "citations": 3,
+    "relevant_citations": 2,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

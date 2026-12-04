@@ -1,0 +1,448 @@
+{
+  "question": "Что делают узлы Bitmap Index Scan и Bitmap Heap Scan и почему ORDER BY может потребовать отдельной сортировки?",
+  "answer": {
+    "answer": "Узел Bitmap Index Scan посещает индекс для поиска местоположений строк, соответствующих условию индекса. Узел Bitmap Heap Scan затем извлекает эти строки из самой таблицы. Причина использования двух уровней плана заключается в том, что верхний узел (Bitmap Heap Scan) сортирует местоположения строк, идентифицированные индексом, в физическом порядке перед их чтением, чтобы минимизировать стоимость отдельных извлечений; механизм, выполняющий эту сортировку, называется «bitmap». В предоставленных фрагментах документации отсутствует информация о том, почему оператор ORDER BY может потребовать отдельной сортировки.\n\nПочему ORDER BY может потребовать отдельной сортировки?",
+    "source_ids": [
+      "query-plans/using-explain.md:L79-L97"
+    ],
+    "status": "partial",
+    "unanswered": "Почему ORDER BY может потребовать отдельной сортировки?"
+  },
+  "raw": "{\n  \"answer\": \"Узел Bitmap Index Scan посещает индекс для поиска местоположений строк, соответствующих условию индекса. Узел Bitmap Heap Scan затем извлекает эти строки из самой таблицы. Причина использования двух уровней плана заключается в том, что верхний узел (Bitmap Heap Scan) сортирует местоположения строк, идентифицированные индексом, в физическом порядке перед их чтением, чтобы минимизировать стоимость отдельных извлечений; механизм, выполняющий эту сортировку, называется «bitmap». В предоставленных фрагментах документации отсутствует информация о том, почему оператор ORDER BY может потребовать отдельной сортировки.\",\n  \"source_ids\": [\n    \"query-plans/using-explain.md:L79-L97\"\n  ],\n  \"status\": \"partial\",\n  \"unanswered\": \"Почему ORDER BY может потребовать отдельной сортировки?\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "query-plans/using-explain.md:L184-L203",
+      "path": "query-plans/using-explain.md",
+      "start": 184,
+      "end": 203,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "This is the same query as above, but we added a `LIMIT` so that not all the rows need be retrieved, and the planner changed its mind about what to do. Notice that the total cost and row count of the Index Scan node are shown as if it were run to completion. However, the Limit node is expected to stop after retrieving only a fifth of those rows, so its total cost is only a fifth as much, and that's the actual estimated cost of the query. This plan is preferred over adding a Limit node to the previous plan because the Limit could not avoid paying the startup cost of the bitmap scan, so the total cost would be something over 25 units with that approach.\n\nLet's try joining two tables, using the columns we have been discussing:\n\n```text\nEXPLAIN SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 10 AND t1.unique2 = t2.unique2;\n\n                                      QUERY PLAN\n-------------------------------------------------------------------​-------------------\n Nested Loop  (cost=4.65..118.50 rows=10 width=488)\n   ->  Bitmap Heap Scan on tenk1 t1  (cost=4.36..39.38 rows=10 width=244)\n         Recheck Cond: (unique1 < 10)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..4.36 rows=10 width=0)\n               Index Cond: (unique1 < 10)\n   ->  Index Scan using tenk2_unique2 on tenk2 t2  (cost=0.29..7.90 rows=1 width=244)\n         Index Cond: (unique2 = t1.unique2)\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L79-L97",
+      "path": "query-plans/using-explain.md",
+      "start": 79,
+      "end": 97,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "The actual number of rows this query would select is 7000, but the `rows` estimate is only approximate. If you try to duplicate this experiment, you may well get a slightly different estimate; moreover, it can change after each `ANALYZE` command, because the statistics produced by `ANALYZE` are taken from a randomized sample of the table.\n\nNow, let's make the condition more restrictive:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100;\n\n                                  QUERY PLAN\n-------------------------------------------------------------------​-----------\n Bitmap Heap Scan on tenk1  (cost=5.06..224.98 rows=100 width=244)\n   Recheck Cond: (unique1 < 100)\n   ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n         Index Cond: (unique1 < 100)\n```\n\nHere the planner has decided to use a two-step plan: the child plan node visits an index to find the locations of rows matching the index condition, and then the upper plan node actually fetches those rows from the table itself. Fetching rows separately is much more expensive than reading them sequentially, but because not all the pages of the table have to be visited, this is still cheaper than a sequential scan. (The reason for using two plan levels is that the upper plan node sorts the row locations identified by the index into physical order before reading them, to minimize the cost of separate fetches. The “bitmap” mentioned in the node names is the mechanism that does the sorting.)\n\nNow let's add another condition to the `WHERE` clause:\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L350-L374",
+      "path": "query-plans/using-explain.md",
+      "start": 350,
+      "end": 374,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"USING-EXPLAIN-ANALYZE\"></a>\n\n## 14.1.2. `EXPLAIN ANALYZE`\n\nIt is possible to check the accuracy of the planner's estimates by using `EXPLAIN`'s `ANALYZE` option. With this option, `EXPLAIN` actually executes the query, and then displays the true row counts and true run time accumulated within each plan node, along with the same estimates that a plain `EXPLAIN` shows. For example, we might get a result like this:\n\n```text\nEXPLAIN ANALYZE SELECT *\nFROM tenk1 t1, tenk2 t2\nWHERE t1.unique1 < 10 AND t1.unique2 = t2.unique2;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​--------------------------------------------------------------\n Nested Loop  (cost=4.65..118.50 rows=10 width=488) (actual time=0.017..0.051 rows=10 loops=1)\n   ->  Bitmap Heap Scan on tenk1 t1  (cost=4.36..39.38 rows=10 width=244) (actual time=0.009..0.017 rows=10 loops=1)\n         Recheck Cond: (unique1 < 10)\n         Heap Blocks: exact=10\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..4.36 rows=10 width=0) (actual time=0.004..0.004 rows=10 loops=1)\n               Index Cond: (unique1 < 10)\n   ->  Index Scan using tenk2_unique2 on tenk2 t2  (cost=0.29..7.90 rows=1 width=244) (actual time=0.003..0.003 rows=1 loops=10)\n         Index Cond: (unique2 = t1.unique2)\n Planning Time: 0.485 ms\n Execution Time: 0.073 ms\n```\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L457-L481",
+      "path": "query-plans/using-explain.md",
+      "start": 457,
+      "end": 481,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN (ANALYZE, BUFFERS) SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                                           QUERY PLAN\n-------------------------------------------------------------------​--------------------------------------------------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244) (actual time=0.105..0.114 rows=10 loops=1)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   Heap Blocks: exact=10\n   Buffers: shared hit=14 read=3\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0) (actual time=0.100..0.101 rows=0 loops=1)\n         Buffers: shared hit=4 read=3\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0) (actual time=0.027..0.027 rows=100 loops=1)\n               Index Cond: (unique1 < 100)\n               Buffers: shared hit=2\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0) (actual time=0.070..0.070 rows=999 loops=1)\n               Index Cond: (unique2 > 9000)\n               Buffers: shared hit=2 read=3\n Planning:\n   Buffers: shared hit=3\n Planning Time: 0.162 ms\n Execution Time: 0.143 ms\n```\n\nThe numbers provided by `BUFFERS` help to identify which parts of the query are the most I/O-intensive.\n"
+    },
+    {
+      "id": "query-plans/using-explain.md:L155-L183",
+      "path": "query-plans/using-explain.md",
+      "start": 155,
+      "end": 183,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Bitmap Heap Scan on tenk1  (cost=25.07..60.11 rows=10 width=244)\n   Recheck Cond: ((unique1 < 100) AND (unique2 > 9000))\n   ->  BitmapAnd  (cost=25.07..25.07 rows=10 width=0)\n         ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n               Index Cond: (unique1 < 100)\n         ->  Bitmap Index Scan on tenk1_unique2  (cost=0.00..19.78 rows=999 width=0)\n               Index Cond: (unique2 > 9000)\n```\n\nBut this requires visiting both indexes, so it's not necessarily a win compared to using just one index and treating the other condition as a filter. If you vary the ranges involved you'll see the plan change accordingly.\n\nHere is an example showing the effects of `LIMIT`:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100 AND unique2 > 9000 LIMIT 2;\n\n                                     QUERY PLAN\n-------------------------------------------------------------------​------------------\n Limit  (cost=0.29..14.28 rows=2 width=244)\n   ->  Index Scan using tenk1_unique2 on tenk1  (cost=0.29..70.27 rows=10 width=244)\n         Index Cond: (unique2 > 9000)\n         Filter: (unique1 < 100)\n```\n"
+    }
+  ],
+  "context_chars": 7691,
+  "elapsed_s": 4.8347,
+  "llm_calls": 5,
+  "tool_calls": 5,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Что делают узлы Bitmap Index Scan и Bitmap Heap Scan и почему ORDER BY может потребовать отдельной сортировки?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.017,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.604,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "Bitmap Index Scan Bitmap Heap Scan plan node"
+      },
+      "call_id": "chatcmpl-tool-98fd0d4e0a8b2464"
+    },
+    {
+      "t": 0.63,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-98fd0d4e0a8b2464",
+      "ids": [
+        "query-plans/using-explain.md:L184-L203",
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L350-L374",
+        "query-plans/using-explain.md:L457-L481",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L184-L203",
+          "path": "query-plans/using-explain.md",
+          "start": 184,
+          "end": 203,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8747
+        },
+        {
+          "id": "query-plans/using-explain.md:L79-L97",
+          "path": "query-plans/using-explain.md",
+          "start": 79,
+          "end": 97,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8718
+        },
+        {
+          "id": "query-plans/using-explain.md:L350-L374",
+          "path": "query-plans/using-explain.md",
+          "start": 350,
+          "end": 374,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.869
+        },
+        {
+          "id": "query-plans/using-explain.md:L457-L481",
+          "path": "query-plans/using-explain.md",
+          "start": 457,
+          "end": 481,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-ANALYZE",
+          "source_type": "postgresql_documentation",
+          "score": 0.867
+        },
+        {
+          "id": "query-plans/using-explain.md:L155-L183",
+          "path": "query-plans/using-explain.md",
+          "start": 155,
+          "end": 183,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8661
+        }
+      ]
+    },
+    {
+      "t": 0.631,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "ORDER BY requires explicit sort node plan"
+      },
+      "call_id": "chatcmpl-tool-b71fedab49bce379"
+    },
+    {
+      "t": 0.657,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-b71fedab49bce379",
+      "ids": [
+        "query-plans/using-explain.md:L123-L138",
+        "query-plans/using-explain.md:L139-L154",
+        "indexes/indexes-ordering.md:L6-L13",
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L16-L31"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "query-plans/using-explain.md:L123-L138",
+          "path": "query-plans/using-explain.md",
+          "start": 123,
+          "end": 138,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.854
+        },
+        {
+          "id": "query-plans/using-explain.md:L139-L154",
+          "path": "query-plans/using-explain.md",
+          "start": 139,
+          "end": 154,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8456
+        },
+        {
+          "id": "indexes/indexes-ordering.md:L6-L13",
+          "path": "indexes/indexes-ordering.md",
+          "start": 6,
+          "end": 13,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 0.8442
+        },
+        {
+          "id": "query-plans/using-explain.md:L79-L97",
+          "path": "query-plans/using-explain.md",
+          "start": 79,
+          "end": 97,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8351
+        },
+        {
+          "id": "query-plans/using-explain.md:L16-L31",
+          "path": "query-plans/using-explain.md",
+          "start": 16,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8333
+        }
+      ]
+    },
+    {
+      "t": 0.657,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.722,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "query-plans/using-explain.md",
+        "start": 98,
+        "end": 122
+      },
+      "call_id": "chatcmpl-tool-821538df8117b969"
+    },
+    {
+      "t": 1.724,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-821538df8117b969",
+      "ids": [
+        "query-plans/using-explain.md:L98-L122"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.724,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.252,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "grep_corpus",
+      "args": {
+        "needle": "Bitmap Heap Scan",
+        "limit": 5
+      },
+      "call_id": "chatcmpl-tool-9fe1b6ffb1087c28"
+    },
+    {
+      "t": 2.253,
+      "step": "tool_result",
+      "name": "grep_corpus",
+      "call_id": "chatcmpl-tool-9fe1b6ffb1087c28",
+      "ids": [
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L98-L122",
+        "query-plans/using-explain.md:L155-L183",
+        "query-plans/using-explain.md:L184-L203",
+        "query-plans/using-explain.md:L208-L229"
+      ],
+      "error": null,
+      "matches": [
+        {
+          "path": "query-plans/using-explain.md",
+          "line": 88,
+          "ids": [
+            "query-plans/using-explain.md:L79-L97"
+          ]
+        },
+        {
+          "path": "query-plans/using-explain.md",
+          "line": 103,
+          "ids": [
+            "query-plans/using-explain.md:L98-L122"
+          ]
+        },
+        {
+          "path": "query-plans/using-explain.md",
+          "line": 160,
+          "ids": [
+            "query-plans/using-explain.md:L155-L183"
+          ]
+        },
+        {
+          "path": "query-plans/using-explain.md",
+          "line": 196,
+          "ids": [
+            "query-plans/using-explain.md:L184-L203"
+          ]
+        },
+        {
+          "path": "query-plans/using-explain.md",
+          "line": 217,
+          "ids": [
+            "query-plans/using-explain.md:L208-L229"
+          ]
+        }
+      ]
+    },
+    {
+      "t": 2.253,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 2.952,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "read_file",
+      "args": {
+        "path": "query-plans/using-explain.md",
+        "start": 204,
+        "end": 235
+      },
+      "call_id": "chatcmpl-tool-b25f09beb2ae209d"
+    },
+    {
+      "t": 2.953,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-b25f09beb2ae209d",
+      "ids": [
+        "query-plans/using-explain.md:L204-L207",
+        "query-plans/using-explain.md:L208-L229",
+        "query-plans/using-explain.md:L230-L250"
+      ],
+      "error": null
+    },
+    {
+      "t": 2.954,
+      "step": "agent_stop",
+      "reason": "round_limit",
+      "found_ids": [
+        "query-plans/using-explain.md:L184-L203",
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L350-L374",
+        "query-plans/using-explain.md:L457-L481",
+        "query-plans/using-explain.md:L155-L183",
+        "query-plans/using-explain.md:L123-L138",
+        "query-plans/using-explain.md:L139-L154",
+        "indexes/indexes-ordering.md:L6-L13",
+        "query-plans/using-explain.md:L16-L31",
+        "query-plans/using-explain.md:L98-L122",
+        "query-plans/using-explain.md:L208-L229",
+        "query-plans/using-explain.md:L204-L207",
+        "query-plans/using-explain.md:L230-L250"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 2.954,
+      "step": "context",
+      "ids": [
+        "query-plans/using-explain.md:L184-L203",
+        "query-plans/using-explain.md:L79-L97",
+        "query-plans/using-explain.md:L350-L374",
+        "query-plans/using-explain.md:L457-L481",
+        "query-plans/using-explain.md:L155-L183"
+      ],
+      "chars": 7691,
+      "budget": 8000
+    },
+    {
+      "t": 2.954,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 4.835,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "query-plans/using-explain.md:L79-L97",
+      "path": "query-plans/using-explain.md",
+      "start": 79,
+      "end": 97,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "source_type": "postgresql_documentation",
+      "text": "The actual number of rows this query would select is 7000, but the `rows` estimate is only approximate. If you try to duplicate this experiment, you may well get a slightly different estimate; moreover, it can change after each `ANALYZE` command, because the statistics produced by `ANALYZE` are taken from a randomized sample of the table.\n\nNow, let's make the condition more restrictive:\n\n```text\nEXPLAIN SELECT * FROM tenk1 WHERE unique1 < 100;\n\n                                  QUERY PLAN\n-------------------------------------------------------------------​-----------\n Bitmap Heap Scan on tenk1  (cost=5.06..224.98 rows=100 width=244)\n   Recheck Cond: (unique1 < 100)\n   ->  Bitmap Index Scan on tenk1_unique1  (cost=0.00..5.04 rows=100 width=0)\n         Index Cond: (unique1 < 100)\n```\n\nHere the planner has decided to use a two-step plan: the child plan node visits an index to find the locations of rows matching the index condition, and then the upper plan node actually fetches those rows from the table itself. Fetching rows separately is much more expensive than reading them sequentially, but because not all the pages of the table have to be visited, this is still cheaper than a sequential scan. (The reason for using two plan levels is that the upper plan node sorts the row locations identified by the index into physical order before reading them, to minimize the cost of separate fetches. The “bitmap” mentioned in the node names is the mechanism that does the sorting.)\n\nNow let's add another condition to the `WHERE` clause:\n"
+    }
+  ],
+  "id": "q11",
+  "type": "multi_source",
+  "reference_facts": [
+    "Bitmap Index Scan находит адреса подходящих строк по индексу. Bitmap Heap Scan читает эти строки из таблицы.",
+    "При чтении строк в физическом порядке порядок индекса теряется, поэтому для ORDER BY нужна отдельная сортировка."
+  ],
+  "reference_passages": [
+    {
+      "path": "query-plans/using-explain.md",
+      "start": 94,
+      "end": 94,
+      "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+      "excerpt": "the child plan node visits an index",
+      "text": "Here the planner has decided to use a two-step plan: the child plan node visits an index to find the locations of rows matching the index condition, and then the upper plan node actually fetches those rows from the table itself. Fetching rows separately is much more expensive than reading them sequentially, but because not all the pages of the table have to be visited, this is still cheaper than a sequential scan. (The reason for using two plan levels is that the upper plan node sorts the row locations identified by the index into physical order before reading them, to minimize the cost of separate fetches. The “bitmap” mentioned in the node names is the mechanism that does the sorting.)"
+    },
+    {
+      "path": "indexes/indexes-bitmap-scans.md",
+      "start": 14,
+      "end": 14,
+      "url": "https://www.postgresql.org/docs/17/indexes-bitmap-scans.html",
+      "excerpt": "any ordering of the original indexes is lost",
+      "text": "To combine multiple indexes, the system scans each needed index and prepares a bitmap in memory giving the locations of table rows that are reported as matching that index's conditions. The bitmaps are then ANDed and ORed together as needed by the query. Finally, the actual table rows are visited and returned. The table rows are visited in physical order, because that is how the bitmap is laid out; this means that any ordering of the original indexes is lost, and so a separate sort step will be needed if the query has an `ORDER BY` clause. For this reason, and because each additional index scan adds extra time, the planner will sometimes choose to use a simple index scan even though additional indexes are available that could have been used as well."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "partial",
+    "expected_status": "answered",
+    "status_correct": false,
+    "reference_context_status": "partial",
+    "status_matches_reference_context": true,
+    "evidence_total": 2,
+    "evidence_in_context": 1,
+    "evidence_cited": 1,
+    "citations": 1,
+    "relevant_citations": 1,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}

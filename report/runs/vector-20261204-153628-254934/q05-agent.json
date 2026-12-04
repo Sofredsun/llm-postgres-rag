@@ -1,0 +1,411 @@
+{
+  "question": "Я ищу строки по приведённому к нижнему регистру col1 через WHERE lower(col1) = 'value'. Что индексировать и придётся ли заново вычислять lower(col1) при поиске, вставке или обновлении строки?",
+  "answer": {
+    "answer": "Для ускорения поиска по запросу WHERE lower(col1) = 'value' необходимо создать индекс на выражение lower(col1), например: CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1)). При поиске (indexed search) выражение lower(col1) не вычисляется заново, так как его результат уже хранится в индексе; система рассматривает запрос как сравнение с константой. Однако при вставке строки и при обновлении, которое не является HOT (non-HOT update), выражение lower(col1) должно быть вычислено заново для поддержания индекса.",
+    "source_ids": [
+      "indexes/indexes-expressional.md:L6-L39",
+      "indexes/indexes-expressional.md:L40-L40"
+    ],
+    "status": "answered"
+  },
+  "raw": "{\n  \"answer\": \"Для ускорения поиска по запросу WHERE lower(col1) = 'value' необходимо создать индекс на выражение lower(col1), например: CREATE INDEX test1_lower_col1_idx ON test1 (lower(col1)). При поиске (indexed search) выражение lower(col1) не вычисляется заново, так как его результат уже хранится в индексе; система рассматривает запрос как сравнение с константой. Однако при вставке строки и при обновлении, которое не является HOT (non-HOT update), выражение lower(col1) должно быть вычислено заново для поддержания индекса.\",\n  \"source_ids\": [\n    \"indexes/indexes-expressional.md:L6-L39\",\n    \"indexes/indexes-expressional.md:L40-L40\"\n  ],\n  \"status\": \"answered\"\n}",
+  "validation": "ok",
+  "context": [
+    {
+      "id": "indexes/indexes-expressional.md:L6-L39",
+      "path": "indexes/indexes-expressional.md",
+      "start": 6,
+      "end": 39,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-EXPRESSIONAL\"></a>\n\n# 11.7. Indexes on Expressions\n\nAn index column need not be just a column of the underlying table, but can be a function or scalar expression computed from one or more columns of the table. This feature is useful to obtain fast access to tables based on the results of computations.\n\nFor example, a common way to do case-insensitive comparisons is to use the `lower` function:\n\n```sql\nSELECT * FROM test1 WHERE lower(col1) = 'value';\n```\n\nThis query can use an index if one has been defined on the result of the `lower(col1)` function:\n\n```sql\nCREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));\n```\n\nIf we were to declare this index `UNIQUE`, it would prevent creation of rows whose `col1` values differ only in case, as well as rows whose `col1` values are actually identical. Thus, indexes on expressions can be used to enforce constraints that are not definable as simple unique constraints.\n\nAs another example, if one often does queries like:\n\n```sql\nSELECT * FROM people WHERE (first_name || ' ' || last_name) = 'John Smith';\n```\n\nthen it might be worth creating an index like this:\n\n```sql\nCREATE INDEX people_names ON people ((first_name || ' ' || last_name));\n```\n\nThe syntax of the `CREATE INDEX` command normally requires writing parentheses around index expressions, as shown in the second example. The parentheses can be omitted when the expression is just a function call, as in the first example.\n"
+    },
+    {
+      "id": "indexes/indexes-ordering.md:L14-L24",
+      "path": "indexes/indexes-ordering.md",
+      "start": 14,
+      "end": 24,
+      "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+      "source_type": "postgresql_documentation",
+      "text": "By default, B-tree indexes store their entries in ascending order with nulls last (table TID is treated as a tiebreaker column among otherwise equal entries). This means that a forward scan of an index on column `x` produces output satisfying `ORDER BY x` (or more verbosely, `ORDER BY x ASC NULLS LAST`). The index can also be scanned backward, producing output satisfying `ORDER BY x DESC` (or more verbosely, `ORDER BY x DESC NULLS FIRST`, since `NULLS FIRST` is the default for `ORDER BY DESC`).\n\nYou can adjust the ordering of a B-tree index by including the options `ASC`, `DESC`, `NULLS FIRST`, and/or `NULLS LAST` when creating the index; for example:\n\n```sql\nCREATE INDEX test2_info_nulls_low ON test2 (info NULLS FIRST);\nCREATE INDEX test3_desc_index ON test3 (id DESC NULLS LAST);\n```\n\nAn index stored in ascending order with nulls first can satisfy either `ORDER BY x ASC NULLS FIRST` or `ORDER BY x DESC NULLS LAST` depending on which direction it is scanned in.\n"
+    },
+    {
+      "id": "indexes/indexes-expressional.md:L40-L40",
+      "path": "indexes/indexes-expressional.md",
+      "start": 40,
+      "end": 40,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "Index expressions are relatively expensive to maintain, because the derived expression(s) must be computed for each row insertion and [non-HOT update](https://www.postgresql.org/docs/17/storage-hot.html). However, the index expressions are not recomputed during an indexed search, since they are already stored in the index. In both examples above, the system sees the query as just `WHERE indexedcolumn = 'constant'` and so the speed of the search is equivalent to any other simple index query. Thus, indexes on expressions are useful when retrieval speed is more important than insertion and update speed."
+    },
+    {
+      "id": "indexes/indexes-index-only-scans.md:L66-L75",
+      "path": "indexes/indexes-index-only-scans.md",
+      "start": 66,
+      "end": 75,
+      "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+      "source_type": "postgresql_documentation",
+      "text": "even though they had no intention of ever using `y` as part of a `WHERE` clause. This works fine as long as the extra columns are trailing columns; making them be leading columns is unwise for the reasons explained in [Section 11.3](https://www.postgresql.org/docs/17/indexes-multicolumn.html). However, this method doesn't support the case where you want the index to enforce uniqueness on the key column(s).\n\nSuffix truncation always removes non-key columns from upper B-Tree levels. As payload columns, they are never used to guide index scans. The truncation process also removes one or more trailing key column(s) when the remaining prefix of key column(s) happens to be sufficient to describe tuples on the lowest B-Tree level. In practice, covering indexes without an `INCLUDE` clause often avoid storing columns that are effectively payload in the upper levels. However, explicitly defining payload columns as non-key columns reliably keeps the tuples in upper levels small.\n\nIn principle, index-only scans can be used with expression indexes. For example, given an index on `f(x)` where `x` is a table column, it should be possible to execute\n\n```sql\nSELECT f(x) FROM tab WHERE f(x) < 1;\n```\n"
+    },
+    {
+      "id": "indexes/indexes-opclass.md:L6-L19",
+      "path": "indexes/indexes-opclass.md",
+      "start": 6,
+      "end": 19,
+      "url": "https://www.postgresql.org/docs/17/indexes-opclass.html#INDEXES-OPCLASS",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-OPCLASS\"></a>\n\n# 11.10. Operator Classes and Operator Families\n\nAn index definition can specify an operator class for each column of an index.\n\n```text\nCREATE INDEX name ON table (column opclass [ ( opclass_options ) ] [sort options] [, ...]);\n```\n\nThe operator class identifies the operators to be used by the index for that column. For example, a B-tree index on the type `int4` would use the `int4_ops` class; this operator class includes comparison functions for values of type `int4`. In practice the default operator class for the column's data type is usually sufficient. The main reason for having operator classes is that for some data types, there could be more than one meaningful index behavior. For example, we might want to sort a complex-number data type either by absolute value or by real part. We could do this by defining two operator classes for the data type and then selecting the proper class when making an index. The operator class determines the basic sort ordering (which can then be modified by adding sort options `COLLATE`, `ASC`/`DESC` and/or `NULLS FIRST`/`NULLS LAST`).\n\nThere are also some built-in operator classes besides the default ones:\n"
+    }
+  ],
+  "context_chars": 6217,
+  "elapsed_s": 5.08,
+  "llm_calls": 5,
+  "tool_calls": 5,
+  "events": [
+    {
+      "t": 0.0,
+      "step": "request",
+      "mode": "agent",
+      "question": "Я ищу строки по приведённому к нижнему регистру col1 через WHERE lower(col1) = 'value'. Что индексировать и придётся ли заново вычислять lower(col1) при поиске, вставке или обновлении строки?",
+      "max_rounds": 4,
+      "max_tools": 8,
+      "k": 5
+    },
+    {
+      "t": 0.01,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 1
+    },
+    {
+      "t": 0.568,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_docs",
+      "args": {
+        "query": "expression index lower() function index"
+      },
+      "call_id": "chatcmpl-tool-8dc1ed89f1f34625"
+    },
+    {
+      "t": 0.596,
+      "step": "tool_result",
+      "name": "search_docs",
+      "call_id": "chatcmpl-tool-8dc1ed89f1f34625",
+      "ids": [
+        "indexes/indexes-expressional.md:L6-L39",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-expressional.md:L40-L40",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-opclass.md:L6-L19"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-expressional.md:L6-L39",
+          "path": "indexes/indexes-expressional.md",
+          "start": 6,
+          "end": 39,
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8847
+        },
+        {
+          "id": "indexes/indexes-ordering.md:L14-L24",
+          "path": "indexes/indexes-ordering.md",
+          "start": 14,
+          "end": 24,
+          "url": "https://www.postgresql.org/docs/17/indexes-ordering.html#INDEXES-ORDERING",
+          "source_type": "postgresql_documentation",
+          "score": 0.8462
+        },
+        {
+          "id": "indexes/indexes-expressional.md:L40-L40",
+          "path": "indexes/indexes-expressional.md",
+          "start": 40,
+          "end": 40,
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+          "source_type": "postgresql_documentation",
+          "score": 0.8441
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L66-L75",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 66,
+          "end": 75,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8408
+        },
+        {
+          "id": "indexes/indexes-opclass.md:L6-L19",
+          "path": "indexes/indexes-opclass.md",
+          "start": 6,
+          "end": 19,
+          "url": "https://www.postgresql.org/docs/17/indexes-opclass.html#INDEXES-OPCLASS",
+          "source_type": "postgresql_documentation",
+          "score": 0.8392
+        }
+      ]
+    },
+    {
+      "t": 0.596,
+      "step": "tool_call",
+      "turn": 1,
+      "name": "search_fulltext",
+      "args": {
+        "query": "expression index lower(col1)"
+      },
+      "call_id": "chatcmpl-tool-b0d533ce034842df"
+    },
+    {
+      "t": 0.597,
+      "step": "tool_result",
+      "name": "search_fulltext",
+      "call_id": "chatcmpl-tool-b0d533ce034842df",
+      "ids": [
+        "indexes/indexes-expressional.md:L6-L39",
+        "query-plans/using-explain.md:L316-L347",
+        "indexes/indexes-intro.md:L37-L50",
+        "indexes/indexes-expressional.md:L40-L40",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "error": null,
+      "hits": [
+        {
+          "id": "indexes/indexes-expressional.md:L6-L39",
+          "path": "indexes/indexes-expressional.md",
+          "start": 6,
+          "end": 39,
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+          "source_type": "postgresql_documentation",
+          "score": 16.2802
+        },
+        {
+          "id": "query-plans/using-explain.md:L316-L347",
+          "path": "query-plans/using-explain.md",
+          "start": 316,
+          "end": 347,
+          "url": "https://www.postgresql.org/docs/17/using-explain.html#USING-EXPLAIN-BASICS",
+          "source_type": "postgresql_documentation",
+          "score": 5.1834
+        },
+        {
+          "id": "indexes/indexes-intro.md:L37-L50",
+          "path": "indexes/indexes-intro.md",
+          "start": 37,
+          "end": 50,
+          "url": "https://www.postgresql.org/docs/17/indexes-intro.html#INDEXES-INTRO",
+          "source_type": "postgresql_documentation",
+          "score": 4.962
+        },
+        {
+          "id": "indexes/indexes-expressional.md:L40-L40",
+          "path": "indexes/indexes-expressional.md",
+          "start": 40,
+          "end": 40,
+          "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+          "source_type": "postgresql_documentation",
+          "score": 4.8008
+        },
+        {
+          "id": "indexes/indexes-index-only-scans.md:L14-L31",
+          "path": "indexes/indexes-index-only-scans.md",
+          "start": 14,
+          "end": 31,
+          "url": "https://www.postgresql.org/docs/17/indexes-index-only-scans.html#INDEXES-INDEX-ONLY-SCANS",
+          "source_type": "postgresql_documentation",
+          "score": 4.3845
+        }
+      ]
+    },
+    {
+      "t": 0.597,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 2
+    },
+    {
+      "t": 1.686,
+      "step": "tool_call",
+      "turn": 2,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-expressional.md",
+        "start": 6,
+        "end": 40
+      },
+      "call_id": "chatcmpl-tool-9d8c3443058c0cbb"
+    },
+    {
+      "t": 1.688,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-9d8c3443058c0cbb",
+      "ids": [
+        "indexes/indexes-expressional.md:L6-L39",
+        "indexes/indexes-expressional.md:L40-L40"
+      ],
+      "error": null
+    },
+    {
+      "t": 1.688,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 3
+    },
+    {
+      "t": 2.312,
+      "step": "tool_call",
+      "turn": 3,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-intro.md",
+        "start": 37,
+        "end": 50
+      },
+      "call_id": "chatcmpl-tool-9663e3123bb6f2e8"
+    },
+    {
+      "t": 2.314,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-9663e3123bb6f2e8",
+      "ids": [
+        "indexes/indexes-intro.md:L37-L50"
+      ],
+      "error": null
+    },
+    {
+      "t": 2.314,
+      "step": "llm_call",
+      "phase": "planning",
+      "turn": 4
+    },
+    {
+      "t": 3.057,
+      "step": "tool_call",
+      "turn": 4,
+      "name": "read_file",
+      "args": {
+        "path": "indexes/indexes-index-only-scans.md",
+        "start": 66,
+        "end": 75
+      },
+      "call_id": "chatcmpl-tool-87f86c87185fc9b3"
+    },
+    {
+      "t": 3.059,
+      "step": "tool_result",
+      "name": "read_file",
+      "call_id": "chatcmpl-tool-87f86c87185fc9b3",
+      "ids": [
+        "indexes/indexes-index-only-scans.md:L66-L75"
+      ],
+      "error": null
+    },
+    {
+      "t": 3.059,
+      "step": "agent_stop",
+      "reason": "round_limit",
+      "found_ids": [
+        "indexes/indexes-expressional.md:L6-L39",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-expressional.md:L40-L40",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-opclass.md:L6-L19",
+        "query-plans/using-explain.md:L316-L347",
+        "indexes/indexes-intro.md:L37-L50",
+        "indexes/indexes-index-only-scans.md:L14-L31"
+      ],
+      "preferred_ids": []
+    },
+    {
+      "t": 3.059,
+      "step": "context",
+      "ids": [
+        "indexes/indexes-expressional.md:L6-L39",
+        "indexes/indexes-ordering.md:L14-L24",
+        "indexes/indexes-expressional.md:L40-L40",
+        "indexes/indexes-index-only-scans.md:L66-L75",
+        "indexes/indexes-opclass.md:L6-L19"
+      ],
+      "chars": 6217,
+      "budget": 8000
+    },
+    {
+      "t": 3.059,
+      "step": "llm_call",
+      "phase": "answer"
+    },
+    {
+      "t": 5.08,
+      "step": "validation",
+      "result": "ok"
+    }
+  ],
+  "citations": [
+    {
+      "id": "indexes/indexes-expressional.md:L6-L39",
+      "path": "indexes/indexes-expressional.md",
+      "start": 6,
+      "end": 39,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "<a id=\"INDEXES-EXPRESSIONAL\"></a>\n\n# 11.7. Indexes on Expressions\n\nAn index column need not be just a column of the underlying table, but can be a function or scalar expression computed from one or more columns of the table. This feature is useful to obtain fast access to tables based on the results of computations.\n\nFor example, a common way to do case-insensitive comparisons is to use the `lower` function:\n\n```sql\nSELECT * FROM test1 WHERE lower(col1) = 'value';\n```\n\nThis query can use an index if one has been defined on the result of the `lower(col1)` function:\n\n```sql\nCREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));\n```\n\nIf we were to declare this index `UNIQUE`, it would prevent creation of rows whose `col1` values differ only in case, as well as rows whose `col1` values are actually identical. Thus, indexes on expressions can be used to enforce constraints that are not definable as simple unique constraints.\n\nAs another example, if one often does queries like:\n\n```sql\nSELECT * FROM people WHERE (first_name || ' ' || last_name) = 'John Smith';\n```\n\nthen it might be worth creating an index like this:\n\n```sql\nCREATE INDEX people_names ON people ((first_name || ' ' || last_name));\n```\n\nThe syntax of the `CREATE INDEX` command normally requires writing parentheses around index expressions, as shown in the second example. The parentheses can be omitted when the expression is just a function call, as in the first example.\n"
+    },
+    {
+      "id": "indexes/indexes-expressional.md:L40-L40",
+      "path": "indexes/indexes-expressional.md",
+      "start": 40,
+      "end": 40,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html#INDEXES-EXPRESSIONAL",
+      "source_type": "postgresql_documentation",
+      "text": "Index expressions are relatively expensive to maintain, because the derived expression(s) must be computed for each row insertion and [non-HOT update](https://www.postgresql.org/docs/17/storage-hot.html). However, the index expressions are not recomputed during an indexed search, since they are already stored in the index. In both examples above, the system sees the query as just `WHERE indexedcolumn = 'constant'` and so the speed of the search is equivalent to any other simple index query. Thus, indexes on expressions are useful when retrieval speed is more important than insertion and update speed."
+    }
+  ],
+  "id": "q05",
+  "type": "paraphrased",
+  "reference_facts": [
+    "Нужен индекс по выражению lower(col1).",
+    "Выражение вычисляется при вставке строк и при обновлениях без HOT. При поиске используется значение, уже сохранённое в индексе."
+  ],
+  "reference_passages": [
+    {
+      "path": "indexes/indexes-expressional.md",
+      "start": 15,
+      "end": 21,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+      "excerpt": "SELECT * FROM test1 WHERE lower(col1) = 'value';",
+      "text": "SELECT * FROM test1 WHERE lower(col1) = 'value';\n```\n\nThis query can use an index if one has been defined on the result of the `lower(col1)` function:\n\n```sql\nCREATE INDEX test1_lower_col1_idx ON test1 (lower(col1));"
+    },
+    {
+      "path": "indexes/indexes-expressional.md",
+      "start": 40,
+      "end": 40,
+      "url": "https://www.postgresql.org/docs/17/indexes-expressional.html",
+      "excerpt": "the index expressions are not recomputed during an indexed search",
+      "text": "Index expressions are relatively expensive to maintain, because the derived expression(s) must be computed for each row insertion and [non-HOT update](https://www.postgresql.org/docs/17/storage-hot.html). However, the index expressions are not recomputed during an indexed search, since they are already stored in the index. In both examples above, the system sees the query as just `WHERE indexedcolumn = 'constant'` and so the speed of the search is equivalent to any other simple index query. Thus, indexes on expressions are useful when retrieval speed is more important than insertion and update speed."
+    }
+  ],
+  "missing_data": null,
+  "score": {
+    "json_valid": true,
+    "answer_valid": true,
+    "reported_status": "answered",
+    "expected_status": "answered",
+    "status_correct": true,
+    "reference_context_status": "answered",
+    "status_matches_reference_context": true,
+    "evidence_total": 2,
+    "evidence_in_context": 2,
+    "evidence_cited": 2,
+    "citations": 2,
+    "relevant_citations": 2,
+    "fact_verdicts": null,
+    "facts_correct": null,
+    "factual_completeness": null,
+    "missing_data_explained": null,
+    "judge_error": null
+  }
+}
